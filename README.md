@@ -59,37 +59,50 @@ int main() {
 
 连续打包多个对象时，可将返回的 `next_pos` 作为 `start` 参数依次传入 `maotl::unpacker<T>(bytes, start)`。
 
-### 2. `fenwick`：0-indexed 树状数组（Fenwick Tree）算法
+### 2. `fenwick`：0-indexed 树状数组（Fenwick Tree）
 
-头文件：`MaoTL/seq_container/fenwick_tree/func.hpp`（命名空间 `maotl::fenwick`）
+命名空间：`maotl::fenwick`，全部函数与容器方法均支持 `constexpr`。
 
-基于 `std::span<T, N>` 原地操作，全部函数支持 `constexpr`。`encode` / `decode` 对小尺寸静态 `span` 使用 `template for` 编译期展开，对大尺寸或动态 `span` 自动分块处理（可通过宏 `MAOTL_FENWICK_MAX_UNROLL_SIZE` 与 `MAOTL_FENWICK_ENCODE_BLOCK_SIZE` 调整，默认 `128` / `32`）。
+#### 底层原地算法（`MaoTL/seq_container/fenwick_tree/func.hpp`）
+
+基于 `std::span<T, N>` 原地操作。`encode` / `decode` 对小尺寸静态 `span` 使用 `template for` 编译期展开，对大尺寸或动态 `span` 自动分块处理（可通过宏 `MAOTL_FENWICK_MAX_UNROLL_SIZE` 与 `MAOTL_FENWICK_ENCODE_BLOCK_SIZE` 调整，默认 `128` / `32`）；`lower_bound` / `upper_bound` 对静态 `span` 同样进行编译期展开。
 
 - `encode(data)` / `decode(data)`：原地构建 / 还原树状数组
 - `add(data, value, position)`：单点加
 - `query(data, position)`：查询闭区间前缀和 `[0, position]`
 - `get(data, position)`：获取单点原始值
 - `set(data, value, position)`：单点赋值
+- `lower_bound(data, value)`：树上倍增二分，返回前缀和 `>= value` 的最小下标（要求元素非负；不存在时返回 `data.size()`）
+- `upper_bound(data, value)`：树上倍增二分，返回前缀和 `> value` 的最小下标（要求元素非负；不存在时返回 `data.size()`）
 - `next_node(x)` / `last_node(x)`：0-indexed 节点跳转工具
 
+#### 定长容器（`MaoTL/seq_container/fenwick_tree/fenwick_tree.hpp`）
+
+- `maotl::fenwick::fenwick_tree<T, N>`：继承自 `std::array<T, N>` 的定长树状数组容器，支持默认零初始化或从 `std::span<const T, N>` 构造并自动建树，封装了 `get`、`set`、`query`、`add`、`lower_bound`、`upper_bound` 成员函数。
+
 ```cpp
-#include "MaoTL/seq_container/fenwick_tree/func.hpp"
+#include "MaoTL/seq_container/fenwick_tree/fenwick_tree.hpp"
 #include <array>
 #include <cassert>
 #include <span>
 
 int main() {
-  std::array<int, 5> arr{1, 2, 3, 4, 5};
-  std::span<int, 5> sp{arr};
+  // 1. 使用定长容器 fenwick_tree<T, N>
+  std::array<int, 5> raw{1, 2, 3, 4, 5};
+  maotl::fenwick::fenwick_tree<int, 5> ft{std::span<const int, 5>{raw}};
 
-  maotl::fenwick::encode(sp);                 // 原地建树
-  assert(maotl::fenwick::query(sp, 3) == 10); // 1 + 2 + 3 + 4
+  assert(ft.query(3) == 10);       // 1 + 2 + 3 + 4
+  assert(ft.lower_bound(6) == 2);  // 前缀和 [1, 3, 6, 10, 15] 中首个 >= 6 的下标
+  assert(ft.upper_bound(6) == 3);  // 首个 > 6 的下标
 
-  maotl::fenwick::add(sp, 10, 2);             // arr[2] += 10
-  assert(maotl::fenwick::get(sp, 2) == 13);
+  ft.add(10, 2);                   // raw[2] += 10
+  assert(ft.get(2) == 13);
+  ft.set(0, 0);                    // raw[0] = 0
 
-  maotl::fenwick::set(sp, 0, 0);              // arr[0] = 0
-  maotl::fenwick::decode(sp);                 // 原地还原为普通数组
+  // 2. 也可直接对任意 std::span 原地操作（encode / decode）
+  std::span<int, 5> sp{raw};
+  maotl::fenwick::encode(sp);
+  maotl::fenwick::decode(sp);
 }
 ```
 

@@ -148,4 +148,86 @@ constexpr void set(std::span<T, N> data, std::type_identity_t<T> value,
   const T delta = value - get(data, position);
   add(data, delta, position);
 }
+template <typename T, std::size_t N>
+constexpr size_t lower_bound(std::span<T, N> data,
+                             std::type_identity_t<T> value) {
+  using Type = std::remove_cv_t<T>;
+  size_t result = 0;
+  Type current_value = 0;
+  if constexpr (N == std::dynamic_extent) {
+    for (std::size_t i :
+         std::views::iota(std::size_t(0),
+                          static_cast<size_t>(std::bit_width(data.size()))) |
+             std::views::reverse) {
+      const size_t step = std::size_t{1} << i;
+      if (step + result > data.size())
+        continue;
+      if (data[result + step - 1] + current_value < value) {
+        result += step;
+        current_value += data[result - 1];
+      }
+    }
+  } else {
+
+    template for (constexpr std::size_t i :
+                  std::views::iota(std::size_t(0),
+                                   static_cast<size_t>(std::bit_width(N))) |
+                      std::views::reverse) {
+
+      constexpr size_t step = std::size_t{1} << i;
+      if constexpr ((N & step) == 0) {
+        if (result + step > N)
+          continue;
+      }
+      if (step + result > data.size())
+        continue;
+      if (data[result + step - 1] + current_value < value) {
+        result += step;
+        current_value += data[result - 1];
+      }
+    }
+  }
+  return result;
+}
+template <typename T, std::size_t N>
+constexpr size_t upper_bound(std::span<T, N> data,
+                             std::type_identity_t<T> value) {
+  using Type = std::remove_cv_t<T>;
+  size_t result = 0;
+  Type current_value = 0;
+  if constexpr (N == std::dynamic_extent) {
+    for (std::size_t i :
+         std::views::iota(std::size_t(0),
+                          static_cast<size_t>(std::bit_width(data.size()))) |
+             std::views::reverse) {
+      const size_t step = std::size_t{1} << i;
+      if (step + result > data.size())
+        continue;
+      if (data[result + step - 1] + current_value <= value) {
+        result += step;
+        current_value += data[result - 1];
+      }
+    }
+  } else {
+
+    template for (constexpr std::size_t i :
+                  std::views::iota(std::size_t(0),
+                                   static_cast<size_t>(std::bit_width(N))) |
+                      std::views::reverse) {
+
+      constexpr size_t step = std::size_t{1} << i;
+      if constexpr ((N & step) == 0) {
+        if (result + step > N)
+          continue;
+      }
+      if (step + result > data.size())
+        continue;
+      if (data[result + step - 1] + current_value <= value) {
+        result += step;
+        current_value += data[result - 1];
+      }
+    }
+  }
+  return result;
+}
 } // namespace maotl::fenwick

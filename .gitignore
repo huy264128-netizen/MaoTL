@@ -1,0 +1,21 @@
+# Build directories & CMake generated files
+build/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+Makefile
+*.a
+*.o
+*.so
+*.dylib
+*.exe
+MaoTL_test
+
+# Local clangd & editor configs
+.cache/
+.clangd
+.clangd-support/
+clangd
+.vscode/
+.zed/

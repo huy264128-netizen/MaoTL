@@ -1,0 +1,14 @@
+{
+  "lsp": {
+    "clangd": {
+      "binary": {
+        "path": "./clangd",
+        "arguments": [
+          "--query-driver=/usr/bin/g++*,/usr/bin/gcc*",
+          "--background-index",
+          "--clang-tidy"
+        ]
+      }
+    }
+  }
+}

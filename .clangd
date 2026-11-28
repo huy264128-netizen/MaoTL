@@ -1,0 +1,12 @@
+CompileFlags:
+  Compiler: clang++
+  Remove:
+    - -freflection
+  Add:
+    - -std=c++26
+    - -freflection-latest
+    - -fexpansion-statements
+    - -resource-dir=.clangd-support/resource-dir
+    - -nostdinc++
+    - -isystem.clangd-support/libcxx
+    - -isystem.clangd-support/libcxx/include

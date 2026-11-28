@@ -12,10 +12,5 @@ Makefile
 *.exe
 MaoTL_test
 
-# Local clangd & editor configs
+# Local clangd index cache
 .cache/
-.clangd
-.clangd-support/
-clangd
-.vscode/
-.zed/

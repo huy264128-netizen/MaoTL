@@ -73,9 +73,10 @@ template <typename T, size_t N> constexpr void encode(std::span<T, N> data) {
 template <typename T, size_t N> constexpr void decode(std::span<T, N> data) {
   if constexpr (N != std::dynamic_extent &&
                 N <= MAOTL_FENWICK_MAX_UNROLL_SIZE) {
-    template for (constexpr size_t i :
-                  std::views::iota(std::size_t{0}, N) | std::views::reverse) {
-      constexpr size_t j = next_node(i);
+                    template for (constexpr size_t k :
+                                  std::views::iota(std::size_t{0}, N)) {
+                        constexpr size_t i = N - 1 - k;
+                      constexpr size_t j = next_node(i);
       if constexpr (j < N) {
         data[j] -= data[i];
       }
@@ -148,86 +149,136 @@ constexpr void set(std::span<T, N> data, std::type_identity_t<T> value,
   const T delta = value - get(data, position);
   add(data, delta, position);
 }
+template <typename T> struct bound_result {
+  std::size_t index;
+  T prefix_sum;
+};
+
+template <typename T, std::size_t N>
+[[nodiscard]] constexpr auto
+lower_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
+    -> bound_result<std::remove_cv_t<T>> {
+  using Type = std::remove_cv_t<T>;
+  std::size_t result = 0;
+  Type current_value = 0;
+  if constexpr (N == std::dynamic_extent) {
+    const std::size_t n = data.size();
+    if (n == 0) {
+      return {0, 0};
+    }
+    for (std::size_t i :
+         std::views::iota(std::size_t(0),
+                          static_cast<std::size_t>(std::bit_width(n))) |
+             std::views::reverse) {
+      const std::size_t step = std::size_t{1} << i;
+      const std::size_t idx = result + step - 1;
+      const bool in_bounds = idx < n;
+      const Type cand = current_value + data[in_bounds ? idx : 0];
+      const bool take = in_bounds && (cand < value);
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
+  } else if constexpr (N == 0) {
+    return {0, 0};
+  } else if constexpr (std::has_single_bit(N)) {
+    if (data[N - 1] < value) {
+      return {N, data[N - 1]};
+    }
+    template for (constexpr std::size_t i :
+                  std::views::iota(
+                      std::size_t(0),
+                      static_cast<std::size_t>(std::countr_zero(N))) |
+                      std::views::reverse) {
+      constexpr std::size_t step = std::size_t{1} << i;
+      const Type cand = current_value + data[result + step - 1];
+      const bool take = cand < value;
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
+  } else {
+    template for (constexpr std::size_t i :
+                  std::views::iota(std::size_t(0),
+                                   static_cast<std::size_t>(std::bit_width(N))) |
+                      std::views::reverse) {
+      constexpr std::size_t step = std::size_t{1} << i;
+      const std::size_t idx = result + step - 1;
+      const bool in_bounds = idx < N;
+      const Type cand = current_value + data[in_bounds ? idx : 0];
+      const bool take = in_bounds && (cand < value);
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
+  }
+  return {result, current_value};
+}
+
+template <typename T, std::size_t N>
+[[nodiscard]] constexpr auto
+upper_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
+    -> bound_result<std::remove_cv_t<T>> {
+  using Type = std::remove_cv_t<T>;
+  std::size_t result = 0;
+  Type current_value = 0;
+  if constexpr (N == std::dynamic_extent) {
+    const std::size_t n = data.size();
+    if (n == 0) {
+      return {0, 0};
+    }
+    for (std::size_t i :
+         std::views::iota(std::size_t(0),
+                          static_cast<std::size_t>(std::bit_width(n))) |
+             std::views::reverse) {
+      const std::size_t step = std::size_t{1} << i;
+      const std::size_t idx = result + step - 1;
+      const bool in_bounds = idx < n;
+      const Type cand = current_value + data[in_bounds ? idx : 0];
+      const bool take = in_bounds && (cand <= value);
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
+  } else if constexpr (N == 0) {
+    return {0, 0};
+  } else if constexpr (std::has_single_bit(N)) {
+    if (data[N - 1] <= value) {
+      return {N, data[N - 1]};
+    }
+    template for (constexpr std::size_t i :
+                  std::views::iota(
+                      std::size_t(0),
+                      static_cast<std::size_t>(std::countr_zero(N))) |
+                      std::views::reverse) {
+      constexpr std::size_t step = std::size_t{1} << i;
+      const Type cand = current_value + data[result + step - 1];
+      const bool take = cand <= value;
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
+  } else {
+    template for (constexpr std::size_t i :
+                  std::views::iota(std::size_t(0),
+                                   static_cast<std::size_t>(std::bit_width(N))) |
+                      std::views::reverse) {
+      constexpr std::size_t step = std::size_t{1} << i;
+      const std::size_t idx = result + step - 1;
+      const bool in_bounds = idx < N;
+      const Type cand = current_value + data[in_bounds ? idx : 0];
+      const bool take = in_bounds && (cand <= value);
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
+  }
+  return {result, current_value};
+}
+
 template <typename T, std::size_t N>
 constexpr size_t lower_bound(std::span<T, N> data,
                              std::type_identity_t<T> value) {
-  using Type = std::remove_cv_t<T>;
-  size_t result = 0;
-  Type current_value = 0;
-  if constexpr (N == std::dynamic_extent) {
-    for (std::size_t i :
-         std::views::iota(std::size_t(0),
-                          static_cast<size_t>(std::bit_width(data.size()))) |
-             std::views::reverse) {
-      const size_t step = std::size_t{1} << i;
-      if (step + result > data.size())
-        continue;
-      if (data[result + step - 1] + current_value < value) {
-        result += step;
-        current_value += data[result - 1];
-      }
-    }
-  } else {
-
-    template for (constexpr std::size_t i :
-                  std::views::iota(std::size_t(0),
-                                   static_cast<size_t>(std::bit_width(N))) |
-                      std::views::reverse) {
-
-      constexpr size_t step = std::size_t{1} << i;
-      if constexpr ((N & step) == 0) {
-        if (result + step > N)
-          continue;
-      }
-      if (step + result > data.size())
-        continue;
-      if (data[result + step - 1] + current_value < value) {
-        result += step;
-        current_value += data[result - 1];
-      }
-    }
-  }
-  return result;
+  return lower_bound_with_prefix(data, value).index;
 }
+
 template <typename T, std::size_t N>
 constexpr size_t upper_bound(std::span<T, N> data,
                              std::type_identity_t<T> value) {
-  using Type = std::remove_cv_t<T>;
-  size_t result = 0;
-  Type current_value = 0;
-  if constexpr (N == std::dynamic_extent) {
-    for (std::size_t i :
-         std::views::iota(std::size_t(0),
-                          static_cast<size_t>(std::bit_width(data.size()))) |
-             std::views::reverse) {
-      const size_t step = std::size_t{1} << i;
-      if (step + result > data.size())
-        continue;
-      if (data[result + step - 1] + current_value <= value) {
-        result += step;
-        current_value += data[result - 1];
-      }
-    }
-  } else {
-
-    template for (constexpr std::size_t i :
-                  std::views::iota(std::size_t(0),
-                                   static_cast<size_t>(std::bit_width(N))) |
-                      std::views::reverse) {
-
-      constexpr size_t step = std::size_t{1} << i;
-      if constexpr ((N & step) == 0) {
-        if (result + step > N)
-          continue;
-      }
-      if (step + result > data.size())
-        continue;
-      if (data[result + step - 1] + current_value <= value) {
-        result += step;
-        current_value += data[result - 1];
-      }
-    }
-  }
-  return result;
+  return upper_bound_with_prefix(data, value).index;
 }
 } // namespace maotl::fenwick

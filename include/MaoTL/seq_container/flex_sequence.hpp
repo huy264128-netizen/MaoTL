@@ -109,7 +109,7 @@ private:
     assert(position < size());
     IndexType node_id = root;
     for (std::size_t h = height; h > 0; --h) {
-      auto [slot, prefix_sum] = maotl::fenwick::upper_bound_with_prefix(
+      auto [slot, prefix_sum] = maotl::fenwick::upper_bound_with_prefix<false>(
           std::span{internal_pool[node_id].metadata}, position);
       position = static_cast<IndexType>(position - prefix_sum);
       node_id = internal_pool[node_id].children[slot];
@@ -230,7 +230,7 @@ private:
     }
 
     auto [selected_slot_id, prefix_sum] =
-        maotl::fenwick::lower_bound_with_prefix(
+        maotl::fenwick::lower_bound_with_prefix<false>(
             std::span{internal_pool[node_id].metadata}, position);
     const IndexType selected_node_id =
         internal_pool[node_id].children[selected_slot_id];
@@ -434,7 +434,7 @@ private:
     if (height > 1) {
       // 当前层与子层均为内部节点
       auto [selected_slot_id, prefix_sum] =
-          maotl::fenwick::lower_bound_with_prefix(
+          maotl::fenwick::lower_bound_with_prefix<false>(
               std::span{internal_pool[node_id].metadata}, position);
       IndexType selected_node_id =
           internal_pool[node_id].children[selected_slot_id];
@@ -452,7 +452,7 @@ private:
     } else if (height) {
       // 当前层为最底内部节点（height == 1），子节点为叶子节点
       auto [selected_slot_id, prefix_sum] =
-          maotl::fenwick::lower_bound_with_prefix(
+          maotl::fenwick::lower_bound_with_prefix<false>(
               std::span{internal_pool[node_id].metadata}, position);
       IndexType selected_node_id =
           internal_pool[node_id].children[selected_slot_id];
@@ -807,7 +807,7 @@ private:
   bool erase(IndexType position, IndexType node_id, std::size_t height) {
     if (height > 1) {
       auto [selected_slot_id, prefix_sum] =
-          maotl::fenwick::upper_bound_with_prefix(
+          maotl::fenwick::upper_bound_with_prefix<false>(
               std::span{internal_pool[node_id].metadata}, position);
       IndexType selected_node_id =
           internal_pool[node_id].children[selected_slot_id];
@@ -820,7 +820,7 @@ private:
       return false;
     } else if (height) {
       auto [selected_slot_id, prefix_sum] =
-          maotl::fenwick::upper_bound_with_prefix(
+          maotl::fenwick::upper_bound_with_prefix<false>(
               std::span{internal_pool[node_id].metadata}, position);
       IndexType selected_node_id =
           internal_pool[node_id].children[selected_slot_id];
@@ -937,9 +937,9 @@ private:
       return leaf.size <= leaf_merge_threshold;
     }
 
-    auto [start_slot, start_prefix] = maotl::fenwick::upper_bound_with_prefix(
+    auto [start_slot, start_prefix] = maotl::fenwick::upper_bound_with_prefix<false>(
         std::span{internal_pool[node_id].metadata}, first);
-    auto [end_slot, end_prefix] = maotl::fenwick::upper_bound_with_prefix(
+    auto [end_slot, end_prefix] = maotl::fenwick::upper_bound_with_prefix<false>(
         std::span{internal_pool[node_id].metadata},
         static_cast<IndexType>(last - 1));
 
@@ -1605,7 +1605,7 @@ public:
     assert(position < size());
     IndexType node_id = root;
     for (std::size_t h = height; h > 0; --h) {
-      auto [slot, prefix_sum] = maotl::fenwick::upper_bound_with_prefix(
+      auto [slot, prefix_sum] = maotl::fenwick::upper_bound_with_prefix<false>(
           std::span{internal_pool[node_id].metadata}, position);
       position = static_cast<IndexType>(position - prefix_sum);
       node_id = internal_pool[node_id].children[slot];
@@ -1618,7 +1618,7 @@ public:
     assert(position < size());
     IndexType node_id = root;
     for (std::size_t h = height; h > 0; --h) {
-      auto [slot, prefix_sum] = maotl::fenwick::upper_bound_with_prefix(
+      auto [slot, prefix_sum] = maotl::fenwick::upper_bound_with_prefix<false>(
           std::span{internal_pool[node_id].metadata}, position);
       position = static_cast<IndexType>(position - prefix_sum);
       node_id = internal_pool[node_id].children[slot];

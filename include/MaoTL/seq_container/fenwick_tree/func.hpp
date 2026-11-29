@@ -171,7 +171,7 @@ template <typename T> struct bound_result {
   T prefix_sum;
 };
 
-template <typename T, std::size_t N>
+template <bool CheckBounds = true, typename T, std::size_t N>
 [[nodiscard]] constexpr auto
 lower_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
     -> bound_result<std::remove_cv_t<T>> {
@@ -198,8 +198,10 @@ lower_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
   } else if constexpr (N == 0) {
     return {0, 0};
   } else if constexpr (std::has_single_bit(N)) {
-    if (data[N - 1] < value) {
-      return {N, data[N - 1]};
+    if constexpr (CheckBounds) {
+      if (data[N - 1] < value) {
+        return {N, data[N - 1]};
+      }
     }
     detail::unroll_desc<static_cast<std::size_t>(std::countr_zero(N))>(
         [&](auto ic) {
@@ -224,7 +226,7 @@ lower_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
   return {result, current_value};
 }
 
-template <typename T, std::size_t N>
+template <bool CheckBounds = true, typename T, std::size_t N>
 [[nodiscard]] constexpr auto
 upper_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
     -> bound_result<std::remove_cv_t<T>> {
@@ -251,8 +253,10 @@ upper_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
   } else if constexpr (N == 0) {
     return {0, 0};
   } else if constexpr (std::has_single_bit(N)) {
-    if (data[N - 1] <= value) {
-      return {N, data[N - 1]};
+    if constexpr (CheckBounds) {
+      if (data[N - 1] <= value) {
+        return {N, data[N - 1]};
+      }
     }
     detail::unroll_desc<static_cast<std::size_t>(std::countr_zero(N))>(
         [&](auto ic) {

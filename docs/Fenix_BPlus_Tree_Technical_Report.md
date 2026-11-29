@@ -107,10 +107,15 @@ if (data[result + step - 1] + current_value < value) {
   - 删除半开区间 `[first, last)`（共 $K = \text{last} - \text{first}$ 个元素）时，通过两次无分支 `upper_bound_with_prefix` 定位左右边界槽位 `start_slot` 与 `end_slot`；
   - 对完全被覆盖的中间子树 `(start_slot, end_slot)` 直接整棵递归摘链并批量回收到 `object_pool`，无需逐元素触发单点删除；
   - 仅对至多两条边界路径做局部截断与重平衡，最后执行根坍缩，总复杂度为 $O\!\left(\log_2 N + B_L + \frac{K}{B_L}\right)$（全区间清空 `[0, size())` 直接走 `clear()` $O(1)$ 重置）。
+- **均分建层的区间插入（`insert(pos, std::span<const T>)` / `insert(pos, initializer_list)`）**：
+  - 在任意下标 `pos` 一次性批量插入 $K$ 个元素时，若目标叶子可容纳则直接移位拷贝并在父路径 `fenwick::add(K)`；
+  - 若溢出叶子容量，则按最少所需叶子数 `ceil((old_size + K) / LeafFanout)` 均分数据流（保证所有新叶子严格高于 `leaf_merge_threshold`），并将多出的新叶子批量回插至父节点，必要时自底向上构建多层新根；
+  - 对空容器直接调用即可作为 $O(K)$ 满载 `bulk_load` 使用，总复杂度为 $O(\log_2 N + B_L + K)$。
 
-### 2.4 分块遍历（`for_each_chunk`）与 Debug 代数保护
+### 2.4 区间读写、分块遍历（`for_each_chunk`）与 Debug 代数保护
 
-- **`for_each_chunk(fn)`**：直接沿叶子链表将每个叶子的有效区间以 `std::span<const T>` 暴露给调用方，消除单元素迭代器的逐元素边界判断与间接寻址，使编译器可对内层循环自动启用 AVX2/AVX-512 向量化。
+- **全量与区间分块遍历（`for_each_chunk`）**：支持全表 `for_each_chunk(fn)` 与半开区间 `for_each_chunk(first, last, fn)`（均含 `const` / 非 `const` 重载）。先通过 `locate_leaf(first)` $O(\log_2 N)$ 定位起点，再沿叶子链表逐块暴露连续 `std::span`，消除单元素迭代器的逐元素边界判断与间接寻址，使编译器可对内层循环自动启用 AVX2/AVX-512 向量化。
+- **零结构修改的区间读写（`read_range` / `write_range`）**：基于 `for_each_chunk(first, last, ...)` 实现 `read_range(first, std::span<T>)`、`read_range(first, last)` 与 `write_range(first, std::span<const T>)`；平凡可拷贝类型直接按叶子块走 `std::memcpy`，复杂度 $O(\log_2 N + K)$，且 `write_range` 不改变树结构、不使现有迭代器失效。
 - **零开销 Debug 失效检测**：在 `#ifndef NDEBUG` 下维护单调自增的 `generation` 代数，迭代器操作前通过 `assert_valid()` 捕获容器修改后的悬垂迭代器；Release 模式下字段与自增完全剔除，零时空开销。
 
 ---
@@ -131,13 +136,12 @@ if (data[result + step - 1] + current_value < value) {
 
 ### 3.2 整棵树复杂度对比（总元素数 $N$，扇出 $B$）
 
-| 数据结构 | 随机读 `[]` | 随机插入 / 删除 | 区间删除（$K$ 个） | 顺序遍历 | 稳态空间倍数（8B 元素） |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `std::vector` / `std::deque` | $O(1)$ | $O(N)$ | $O(N)$ | $O(N)$ | $1.0\times \sim 2.0\times$ |
-| 2 层 `TieredVector` | $O(1)$ | $O(\sqrt{N})$ | $O(K + \sqrt{N})$ | $O(N)$ | $\approx 1.05\times$ |
-| 平衡 BST（AVL / Treap / 红黑树） | $O(\log_2 N)$ | $O(\log_2 N)$ | $O(\log_2 N + K)$ | $O(N)$ | $3.5\times \sim 5.0\times$ |
-| `SimdBPlus`（两级 AVX2，宽度 $w=8$） | $O\!\left(\log_B N \cdot \frac{B}{w}\right)$ | $O\!\left(\log_B N \cdot \frac{B}{w} + B\right)$ | $O\!\left(\log_B N \cdot \frac{B}{w} + B + \frac{K}{B}\right)$ | $O(N)$ | $\approx 1.50\times$ |
-| **Fenix B+ Tree** | **$O(\log_2 N)$** *(树高 $\log_B N$)* | **$O(\log_2 N + B)$** | **$O\!\left(\log_2 N + B + \frac{K}{B}\right)$** | **$O(N)$** *(可向量化)* | **$\approx 1.46\times \sim 1.51\times$** |
+| 数据结构 | 随机读 `[]` | 随机插入 / 删除 | 区间读写（$K$ 个） | 区间插入（$K$ 个） | 区间删除（$K$ 个） | 稳态空间倍数（8B 元素） |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `std::vector` / `std::deque` | $O(1)$ | $O(N)$ | $O(K)$ | $O(N + K)$ | $O(N)$ | $1.0\times \sim 2.0\times$ |
+| 2 层 `TieredVector` | $O(1)$ | $O(\sqrt{N})$ | $O(K)$ | $O(K\sqrt{N})$ | $O(K + \sqrt{N})$ | $\approx 1.05\times$ |
+| 平衡 BST（AVL / Treap / 红黑树） | $O(\log_2 N)$ | $O(\log_2 N)$ | $O(\log_2 N + K)$ | $O(\log_2 N + K)$ | $O(\log_2 N + K)$ | $3.5\times \sim 5.0\times$ |
+| **Fenix B+ Tree** | **$O(\log_2 N)$** | **$O(\log_2 N + B)$** | **$O(\log_2 N + K)$** *(块拷贝)* | **$O(\log_2 N + B + K)$** | **$O\!\left(\log_2 N + B + \frac{K}{B}\right)$** | **$\approx 1.46\times \sim 1.51\times$** |
 
 *(注：Fenix B+ Tree 的内部 `encode`/`decode` 仅在子节点分裂/合并时触发，每 ~`B/2` 次修改才执行一次，均摊仅 $O(1)$，实测占比 `< 0.5%`。)*
 

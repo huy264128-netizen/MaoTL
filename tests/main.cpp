@@ -708,6 +708,112 @@ void test_flex_sequence() {
     std::cout << "[PASS] flex_sequence range erase (erase[first,last), erase_count, clear)\n";
   }
 
+  // 区间插入 + 区间读写 + 区间分块遍历压力测试
+  {
+    auto test_range_rw_insert = []<std::size_t LF, std::size_t IF>() {
+      maotl::flex_sequence<std::size_t, LF, std::uint32_t, IF> seq;
+      std::vector<std::size_t> ref;
+      std::mt19937_64 rng(0xCAFE00ULL + LF * 17 + IF);
+
+      auto verify = [&]() {
+        assert(seq.size() == ref.size());
+        auto all = seq.read_range(0, seq.size());
+        assert(all == ref);
+        std::size_t idx = 0;
+        for (auto v : seq) {
+          assert(v == ref[idx++]);
+        }
+        assert(idx == ref.size());
+        idx = ref.size();
+        for (auto it = seq.rbegin(); it != seq.rend(); ++it) {
+          assert(*it == ref[--idx]);
+        }
+        assert(idx == 0);
+      };
+
+      // 1. 空容器一次性大批量插入（直接自底向上长高多层）
+      std::vector<std::size_t> init_batch(600);
+      for (std::size_t i = 0; i < init_batch.size(); ++i) {
+        init_batch[i] = i + 1;
+      }
+      seq.insert(0, std::span<const std::size_t>{init_batch});
+      ref = init_batch;
+      verify();
+
+      // 2. 多轮随机位置批量插入（覆盖 0/1/单叶内/跨多叶/跨多内部节点）+ 区间读写 + 区间删
+      for (std::size_t round = 0; round < 30; ++round) {
+        std::size_t batch_len =
+            (round % 5 == 0) ? 0
+                             : ((round % 5 == 1) ? 1
+                                                 : (rng() % (LF * 3 + 5) + 2));
+        std::vector<std::size_t> batch(batch_len);
+        for (std::size_t i = 0; i < batch_len; ++i) {
+          batch[i] = (round + 1) * 10000 + i;
+        }
+        std::uint32_t pos =
+            static_cast<std::uint32_t>(rng() % (ref.size() + 1));
+        seq.insert(pos, std::span<const std::size_t>{batch});
+        ref.insert(ref.begin() + static_cast<std::ptrdiff_t>(pos),
+                   batch.begin(), batch.end());
+
+        // 随机区间读
+        std::uint32_t a = static_cast<std::uint32_t>(rng() % ref.size());
+        std::uint32_t b =
+            static_cast<std::uint32_t>(rng() % (ref.size() - a + 1)) + a;
+        std::vector<std::size_t> buf(b - a);
+        seq.read_range(a, std::span<std::size_t>{buf});
+        assert(std::equal(buf.begin(), buf.end(),
+                          ref.begin() + static_cast<std::ptrdiff_t>(a)));
+
+        // 随机区间写（不破坏结构，不失效迭代器）
+        std::vector<std::size_t> patch(b - a);
+        for (std::size_t i = 0; i < patch.size(); ++i) {
+          patch[i] = 9000000ULL + round * 1000 + i;
+        }
+        auto it_before = seq.begin();
+        seq.write_range(a, std::span<const std::size_t>{patch});
+        std::copy(patch.begin(), patch.end(),
+                  ref.begin() + static_cast<std::ptrdiff_t>(a));
+        assert(*it_before == ref[0]); // write_range 不使迭代器失效
+
+        // 区间 for_each_chunk 原地修改 (+1)
+        seq.for_each_chunk(a, b, [](std::span<std::size_t> chunk) {
+          for (auto &x : chunk) {
+            x += 1;
+          }
+        });
+        for (std::size_t i = a; i < b; ++i) {
+          ref[i] += 1;
+        }
+
+        if (round % 4 == 3 && ref.size() > 20) {
+          std::uint32_t ea = static_cast<std::uint32_t>(rng() % ref.size());
+          std::uint32_t eb =
+              ea + static_cast<std::uint32_t>(rng() % (ref.size() - ea + 1));
+          seq.erase(ea, eb);
+          ref.erase(ref.begin() + static_cast<std::ptrdiff_t>(ea),
+                    ref.begin() + static_cast<std::ptrdiff_t>(eb));
+        }
+        verify();
+      }
+    };
+
+    test_range_rw_insert.template operator()<2, 2>();
+    test_range_rw_insert.template operator()<3, 3>();
+    test_range_rw_insert.template operator()<4, 8>();
+    test_range_rw_insert.template operator()<10, 10>();
+    test_range_rw_insert.template operator()<128, 128>();
+
+    // 初始化列表重载 + 非平凡类型 std::string
+    maotl::flex_sequence<std::string, 4> sseq;
+    sseq.insert(0, {"a", "b", "c", "d", "e", "f"});
+    sseq.insert(2, {"x1", "x2", "x3", "x4", "x5"});
+    sseq.write_range(1, {"B", "X1", "X2"});
+    auto sub = sseq.read_range(0, 5);
+    assert((sub == std::vector<std::string>{"a", "B", "X1", "X2", "x3"}));
+    std::cout << "[PASS] flex_sequence range insert, read_range, write_range, chunk[first,last)\n";
+  }
+
   // 非平凡类型测试
   maotl::flex_sequence<std::string, 4> sseq;
   std::vector<std::string> sref;

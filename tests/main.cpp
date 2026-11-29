@@ -828,6 +828,54 @@ void test_flex_sequence() {
     assert(sseq[i] == sref[i]);
   }
   std::cout << "[PASS] flex_sequence<std::string, 4> (100 elements)\n";
+
+  // bulk_load 与右边界尾插满载优化测试
+  {
+    std::vector<std::uint32_t> data(5000);
+    for (std::uint32_t i = 0; i < 5000; ++i) {
+      data[i] = i * 7 + 3;
+    }
+    maotl::flex_sequence<std::uint32_t, 16, std::uint32_t, 8> bseq;
+    bseq.bulk_load({});
+    assert(bseq.empty() && bseq.tree_height() == 0);
+
+    bseq.bulk_load(std::span<const std::uint32_t>{data});
+    assert(bseq.size() == data.size());
+    for (std::uint32_t i = 0; i < data.size(); ++i) {
+      assert(bseq[i] == data[i]);
+    }
+    // 验证 bulk_load 后继续随机插删与反向遍历
+    std::mt19937_64 rng(0xB01C2026ULL);
+    std::vector<std::uint32_t> ref = data;
+    for (int step = 0; step < 300; ++step) {
+      std::uint32_t p = static_cast<std::uint32_t>(rng() % ref.size());
+      bseq.erase(p);
+      ref.erase(ref.begin() + static_cast<std::ptrdiff_t>(p));
+      std::uint32_t q = static_cast<std::uint32_t>(rng() % (ref.size() + 1));
+      std::uint32_t v = static_cast<std::uint32_t>(step + 99999);
+      bseq.insert(v, q);
+      ref.insert(ref.begin() + static_cast<std::ptrdiff_t>(q), v);
+    }
+    assert(bseq.size() == ref.size());
+    for (std::size_t i = 0; i < ref.size(); ++i) {
+      assert(bseq[static_cast<std::uint32_t>(i)] == ref[i]);
+    }
+
+    // 顺序尾插满载测试 + 立即尾删触发借位/合并
+    maotl::flex_sequence<std::uint32_t, 8, std::uint32_t, 8> tseq;
+    for (std::uint32_t i = 0; i < 500; ++i) {
+      tseq.insert(i, tseq.size());
+    }
+    assert(tseq.size() == 500);
+    for (std::uint32_t i = 0; i < 500; ++i) {
+      assert(tseq[i] == i);
+    }
+    for (int i = 499; i >= 0; --i) {
+      tseq.erase(static_cast<std::uint32_t>(i));
+    }
+    assert(tseq.empty() && tseq.tree_height() == 0);
+    std::cout << "[PASS] flex_sequence bulk_load & right-edge tail-append\n";
+  }
 }
 
 } // namespace

@@ -484,6 +484,12 @@ private:
           leaf_pool[old_next].prev = new_leaf_id;
         } else {
           last_leaf = new_leaf_id;
+          if (position == LeafFanout) {
+            // 右边界尾插直开新叶：保持左叶 100% 满载，避免顺序追加退化为 50% 填充
+            right.elements[0] = std::move(object);
+            right.size = 1;
+            return new_leaf_id;
+          }
         }
 
         constexpr IndexType old_size = static_cast<IndexType>(LeafFanout / 2);
@@ -1385,6 +1391,80 @@ public:
     root = leaf_pool.allocate(leaf_node_t{});
     first_leaf = root;
     last_leaf = root;
+  }
+
+  // O(N) 自底向上满载构建（100% 叶子与内部节点填充率，最大化 L3 缓存效率与顺序构建速度）
+  void bulk_load(std::span<const T> values) {
+#ifndef NDEBUG
+    ++generation;
+#endif
+    internal_pool = object_pool<internal_node_t, IndexType>{};
+    leaf_pool = object_pool<leaf_node_t, IndexType>{};
+    height = 0;
+
+    if (values.empty()) {
+      root = leaf_pool.allocate(leaf_node_t{});
+      first_leaf = root;
+      last_leaf = root;
+      return;
+    }
+
+    const std::size_t n = values.size();
+    const std::size_t num_leaves = (n + LeafFanout - 1) / LeafFanout;
+    std::vector<IndexType> curr_ids(num_leaves);
+    std::vector<IndexType> curr_weights(num_leaves);
+
+    IndexType prev_leaf = null_id;
+    std::size_t offset = 0;
+    for (std::size_t i = 0; i < num_leaves; ++i) {
+      const std::size_t chunk = std::min<std::size_t>(LeafFanout, n - offset);
+      IndexType lid = leaf_pool.allocate(leaf_node_t{});
+      auto &leaf = leaf_pool[lid];
+      copy_elements(leaf.elements.data(), values.data() + offset, chunk);
+      leaf.size = static_cast<IndexType>(chunk);
+      leaf.prev = prev_leaf;
+      leaf.next = null_id;
+      if (prev_leaf != null_id) {
+        leaf_pool[prev_leaf].next = lid;
+      } else {
+        first_leaf = lid;
+      }
+      prev_leaf = lid;
+      curr_ids[i] = lid;
+      curr_weights[i] = static_cast<IndexType>(chunk);
+      offset += chunk;
+    }
+    last_leaf = prev_leaf;
+
+    while (curr_ids.size() > 1) {
+      const std::size_t num_parents =
+          (curr_ids.size() + InternalFanout - 1) / InternalFanout;
+      std::vector<IndexType> next_ids(num_parents);
+      std::vector<IndexType> next_weights(num_parents);
+
+      std::size_t c_off = 0;
+      for (std::size_t i = 0; i < num_parents; ++i) {
+        const std::size_t cnt =
+            std::min<std::size_t>(InternalFanout, curr_ids.size() - c_off);
+        IndexType pid = internal_pool.allocate(internal_node_t{});
+        auto &node = internal_pool[pid];
+        node.size = static_cast<IndexType>(cnt);
+        IndexType sum = 0;
+        for (std::size_t j = 0; j < cnt; ++j) {
+          node.children[j] = curr_ids[c_off + j];
+          node.metadata[j] = curr_weights[c_off + j];
+          sum = static_cast<IndexType>(sum + curr_weights[c_off + j]);
+        }
+        fenwick::encode(std::span{node.metadata});
+        next_ids[i] = pid;
+        next_weights[i] = sum;
+        c_off += cnt;
+      }
+      curr_ids = std::move(next_ids);
+      curr_weights = std::move(next_weights);
+      ++height;
+    }
+    root = curr_ids[0];
   }
 
   // 删除下标 position（0 <= position < size()）处的单个元素，并在欠载时触发合并/借位与根坍缩

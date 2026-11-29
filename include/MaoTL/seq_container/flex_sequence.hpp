@@ -494,7 +494,7 @@ private:
                     InternalFanout * sizeof(IndexType));
         return true;
       }
-      fenwick::add(std::span{parent.metadata}, static_cast<IndexType>(-1), 0);
+      fenwick::set(std::span{parent.metadata}, child_weight(child_id), 0);
       return false;
     }
 
@@ -595,6 +595,229 @@ private:
       }
       return leaf.size <= leaf_merge_threshold;
     }
+  }
+
+  // 整棵子树递归销毁并回收到对象池，同时摘除其中所有叶子节点的双向链表连接
+  void destroy_subtree(IndexType node_id, std::size_t h) {
+    if (h == 0) {
+      const IndexType prev_id = leaf_pool[node_id].prev;
+      const IndexType next_id = leaf_pool[node_id].next;
+      if (prev_id != null_id) {
+        leaf_pool[prev_id].next = next_id;
+      } else {
+        first_leaf = next_id;
+      }
+      if (next_id != null_id) {
+        leaf_pool[next_id].prev = prev_id;
+      } else {
+        last_leaf = prev_id;
+      }
+      leaf_pool.deallocate(node_id);
+      return;
+    }
+    const IndexType child_count = internal_pool[node_id].size;
+    for (std::size_t i = 0; i < static_cast<std::size_t>(child_count); ++i) {
+      destroy_subtree(internal_pool[node_id].children[i], h - 1);
+    }
+    internal_pool.deallocate(node_id);
+  }
+
+  // 从内部节点 node_id 中直接移除指定槽位 slot_id（用于整棵子树被区间删除裁剪后）
+  void remove_single_child(IndexType node_id, std::size_t slot_id) {
+    auto &node = internal_pool[node_id];
+    fenwick::decode(std::span{node.metadata});
+    const std::size_t move_n = static_cast<std::size_t>(node.size) - (slot_id + 1);
+    if (move_n > 0) {
+      std::memmove(node.children.data() + slot_id,
+                   node.children.data() + slot_id + 1,
+                   move_n * sizeof(IndexType));
+      std::memmove(node.metadata.data() + slot_id,
+                   node.metadata.data() + slot_id + 1,
+                   move_n * sizeof(IndexType));
+    }
+    node.size--;
+    node.metadata[node.size] = 0;
+    fenwick::encode(std::span{node.metadata});
+  }
+
+  // 递归删除子树 node_id（高度 h）内的半开区间 [first, last)
+  // 完整覆盖的中间子树直接整棵裁剪回收，仅对左右边界路径做重平衡
+  template <bool ChildIsLeaf>
+  void rebalance_if_needed(IndexType node_id, std::size_t slot_id) {
+    constexpr IndexType thresh =
+        ChildIsLeaf ? leaf_merge_threshold : internal_merge_threshold;
+    auto csize = [&](IndexType cid) -> IndexType {
+      if constexpr (ChildIsLeaf) {
+        return leaf_pool[cid].size;
+      } else {
+        return internal_pool[cid].size;
+      }
+    };
+    while (internal_pool[node_id].size >= 2 &&
+           slot_id < internal_pool[node_id].size &&
+           csize(internal_pool[node_id].children[slot_id]) <= thresh) {
+      const IndexType before_sz = internal_pool[node_id].size;
+      rebalance_child<ChildIsLeaf>(node_id, slot_id);
+      if (internal_pool[node_id].size < before_sz && slot_id > 0 &&
+          slot_id >= internal_pool[node_id].size) {
+        --slot_id;
+      }
+      // 若与左兄弟合并，合并结果落在 slot_id - 1；若与右兄弟合并，落在 slot_id
+      if (internal_pool[node_id].size < before_sz && slot_id > 0 &&
+          csize(internal_pool[node_id].children[slot_id - 1]) <= thresh) {
+        --slot_id;
+      }
+    }
+  }
+
+  bool erase_range(IndexType first, IndexType last, IndexType node_id,
+                   std::size_t h) {
+    assert(first < last);
+    if (h == 0) {
+      auto &leaf = leaf_pool[node_id];
+      const IndexType removed = static_cast<IndexType>(last - first);
+      shift_elements_left(leaf.elements.data(), last, leaf.size - last,
+                          removed);
+      const IndexType old_size = leaf.size;
+      leaf.size = static_cast<IndexType>(leaf.size - removed);
+      if constexpr (!std::is_trivially_destructible_v<T>) {
+        for (std::size_t i :
+             std::views::iota(static_cast<std::size_t>(leaf.size),
+                              static_cast<std::size_t>(old_size))) {
+          leaf.elements[i] = T{};
+        }
+      }
+      return leaf.size <= leaf_merge_threshold;
+    }
+
+    auto [start_slot, start_prefix] = maotl::fenwick::upper_bound_with_prefix(
+        std::span{internal_pool[node_id].metadata}, first);
+    auto [end_slot, end_prefix] = maotl::fenwick::upper_bound_with_prefix(
+        std::span{internal_pool[node_id].metadata},
+        static_cast<IndexType>(last - 1));
+
+    const IndexType removed = static_cast<IndexType>(last - first);
+
+    if (start_slot == end_slot) {
+      const IndexType child_id = internal_pool[node_id].children[start_slot];
+      const IndexType child_w =
+          fenwick::get(std::span{internal_pool[node_id].metadata}, start_slot);
+      if (removed == child_w) {
+        destroy_subtree(child_id, h - 1);
+        remove_single_child(node_id, start_slot);
+        return internal_pool[node_id].size <= internal_merge_threshold;
+      }
+      const bool underflow = erase_range(
+          static_cast<IndexType>(first - start_prefix),
+          static_cast<IndexType>(last - start_prefix), child_id, h - 1);
+      if (underflow) {
+        return h == 1 ? rebalance_child<true>(node_id, start_slot)
+                      : rebalance_child<false>(node_id, start_slot);
+      }
+      fenwick::add(std::span{internal_pool[node_id].metadata},
+                   static_cast<IndexType>(-removed), start_slot);
+      return false;
+    }
+
+    // 跨多个子节点：先解码当前节点权重以便一次性裁剪中间整棵子树
+    fenwick::decode(std::span{internal_pool[node_id].metadata});
+
+    const IndexType start_w = internal_pool[node_id].metadata[start_slot];
+    const IndexType end_w = internal_pool[node_id].metadata[end_slot];
+    const IndexType start_local = static_cast<IndexType>(first - start_prefix);
+    const IndexType end_local = static_cast<IndexType>(last - end_prefix);
+
+    const bool prune_start = (start_local == 0);
+    const bool prune_end = (end_local == end_w);
+
+    const IndexType start_child_id =
+        internal_pool[node_id].children[start_slot];
+    const IndexType end_child_id = internal_pool[node_id].children[end_slot];
+
+    // 1. 处理左边界子节点
+    if (prune_start) {
+      destroy_subtree(start_child_id, h - 1);
+    } else {
+      erase_range(start_local, start_w, start_child_id, h - 1);
+    }
+
+    // 2. 整棵裁剪并回收所有完全覆盖的中间子树
+    for (std::size_t s = start_slot + 1; s < end_slot; ++s) {
+      destroy_subtree(internal_pool[node_id].children[s], h - 1);
+    }
+
+    // 3. 处理右边界子节点
+    if (prune_end) {
+      destroy_subtree(end_child_id, h - 1);
+    } else {
+      erase_range(0, end_local, end_child_id, h - 1);
+    }
+
+    // 4. 紧凑回填父节点的 children 与 metadata 并重新编码 Fenwick
+    auto &node = internal_pool[node_id];
+    const std::size_t first_removed = prune_start ? start_slot : start_slot + 1;
+    const std::size_t first_kept_after = prune_end ? end_slot + 1 : end_slot;
+
+    if (!prune_start) {
+      node.metadata[start_slot] = start_local;
+    }
+    if (!prune_end) {
+      node.metadata[end_slot] = static_cast<IndexType>(end_w - end_local);
+    }
+
+    const std::size_t tail_count =
+        static_cast<std::size_t>(node.size) - first_kept_after;
+    if (first_removed != first_kept_after) {
+      if (tail_count > 0) {
+        std::memmove(node.children.data() + first_removed,
+                     node.children.data() + first_kept_after,
+                     tail_count * sizeof(IndexType));
+        std::memmove(node.metadata.data() + first_removed,
+                     node.metadata.data() + first_kept_after,
+                     tail_count * sizeof(IndexType));
+      }
+      const std::size_t new_size = first_removed + tail_count;
+      std::memset(node.metadata.data() + new_size, 0,
+                  (static_cast<std::size_t>(node.size) - new_size) *
+                      sizeof(IndexType));
+      node.size = static_cast<IndexType>(new_size);
+    }
+    fenwick::encode(std::span{node.metadata});
+
+    // 5. 对保留下来的左/右边界子节点执行必要的重平衡
+    const std::size_t left_check = start_slot;
+    const std::size_t right_check = first_removed;
+    if (!prune_start) {
+      const IndexType before_sz = internal_pool[node_id].size;
+      if (h == 1) {
+        rebalance_if_needed<true>(node_id, left_check);
+      } else {
+        rebalance_if_needed<false>(node_id, left_check);
+      }
+      if (!prune_end) {
+        const std::size_t delta =
+            static_cast<std::size_t>(before_sz - internal_pool[node_id].size);
+        if (right_check >= delta) {
+          const std::size_t new_right = right_check - delta;
+          if (new_right < internal_pool[node_id].size &&
+              internal_pool[node_id].children[new_right] == end_child_id) {
+            if (h == 1) {
+              rebalance_if_needed<true>(node_id, new_right);
+            } else {
+              rebalance_if_needed<false>(node_id, new_right);
+            }
+          }
+        }
+      }
+    } else if (!prune_end) {
+      if (h == 1) {
+        rebalance_if_needed<true>(node_id, right_check);
+      } else {
+        rebalance_if_needed<false>(node_id, right_check);
+      }
+    }
+
+    return internal_pool[node_id].size <= internal_merge_threshold;
   }
 
 public:
@@ -827,7 +1050,20 @@ public:
   // 返回当前树高（不含叶子层；0 表示仅存在单个根叶子节点）
   std::size_t tree_height() const noexcept { return height; }
 
-  // 删除下标 position（0 <= position < size()）处的元素，并在欠载时触发合并/借位与根坍缩
+  // 清空整个序列，重置对象池与树高为 0
+  void clear() {
+#ifndef NDEBUG
+    ++generation;
+#endif
+    internal_pool = object_pool<internal_node_t, IndexType>{};
+    leaf_pool = object_pool<leaf_node_t, IndexType>{};
+    height = 0;
+    root = leaf_pool.allocate(leaf_node_t{});
+    first_leaf = root;
+    last_leaf = root;
+  }
+
+  // 删除下标 position（0 <= position < size()）处的单个元素，并在欠载时触发合并/借位与根坍缩
   void erase(IndexType position) {
     assert(position < size());
 #ifndef NDEBUG
@@ -840,6 +1076,40 @@ public:
       internal_pool.deallocate(old_root);
       height--;
     }
+  }
+
+  // 删除半开区间 [first, last)（0 <= first <= last <= size()）内的所有元素
+  // 整棵被覆盖的中间子树直接裁剪回收，复杂度 O(log N + LeafFanout + K / LeafFanout)
+  void erase(IndexType first, IndexType last) {
+    assert(first <= last && last <= size());
+    if (first == last) {
+      return;
+    }
+    const IndexType total = size();
+    if (first == 0 && last == total) {
+      clear();
+      return;
+    }
+    if (last - first == 1) {
+      erase(first);
+      return;
+    }
+#ifndef NDEBUG
+    ++generation;
+#endif
+    erase_range(first, last, root, height);
+    while (height > 0 && internal_pool[root].size == 1) {
+      IndexType old_root = root;
+      root = internal_pool[old_root].children[0];
+      internal_pool.deallocate(old_root);
+      height--;
+    }
+  }
+
+  // 从下标 position 起连续删除 count 个元素（等价于 erase(position, position + count)）
+  void erase_count(IndexType position, IndexType count) {
+    assert(position <= size() && count <= size() - position);
+    erase(position, static_cast<IndexType>(position + count));
   }
 
   // 在下标 position（0 <= position <=

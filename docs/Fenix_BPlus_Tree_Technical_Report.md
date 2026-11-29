@@ -103,6 +103,10 @@ if (data[result + step - 1] + current_value < value) {
   - **均分借位**：若两侧兄弟均较满（无法合并），则从相邻兄弟借入 `(sib_size - cur_size) / 2` 个元素/子节点，使双边均回到 ~50%+，并用 $O(\log B)$ 的 `fenwick::set` 更新父节点相邻权重。
   - **根坍缩**：删除后若根内部节点只剩 1 个子节点，循环降高并回收旧根，清空后树高严格归零。
 - **平凡类型块搬移**：对满足 `std::is_trivially_copyable_v<T>` 的元素类型，叶子内移位与分裂/合并搬移自动走 `std::memmove` / `std::memcpy`，非平凡类型走 `std::move` 并显式释放尾部残留对象。
+- **整子树裁剪的区间删除（`erase(first, last)` / `erase_count(pos, count)` / `clear()`）**：
+  - 删除半开区间 `[first, last)`（共 $K = \text{last} - \text{first}$ 个元素）时，通过两次无分支 `upper_bound_with_prefix` 定位左右边界槽位 `start_slot` 与 `end_slot`；
+  - 对完全被覆盖的中间子树 `(start_slot, end_slot)` 直接整棵递归摘链并批量回收到 `object_pool`，无需逐元素触发单点删除；
+  - 仅对至多两条边界路径做局部截断与重平衡，最后执行根坍缩，总复杂度为 $O\!\left(\log_2 N + B_L + \frac{K}{B_L}\right)$（全区间清空 `[0, size())` 直接走 `clear()` $O(1)$ 重置）。
 
 ### 2.4 分块遍历（`for_each_chunk`）与 Debug 代数保护
 
@@ -127,13 +131,13 @@ if (data[result + step - 1] + current_value < value) {
 
 ### 3.2 整棵树复杂度对比（总元素数 $N$，扇出 $B$）
 
-| 数据结构 | 随机读 `[]` | 随机插入 / 删除 | 顺序遍历 | 稳态空间倍数（8B 元素） |
-| :--- | :---: | :---: | :---: | :---: |
-| `std::vector` / `std::deque` | $O(1)$ | $O(N)$ | $O(N)$ | $1.0\times \sim 2.0\times$ |
-| 2 层 `TieredVector` | $O(1)$ | $O(\sqrt{N})$ | $O(N)$ | $\approx 1.05\times$ |
-| 平衡 BST（AVL / Treap / 红黑树） | $O(\log_2 N)$ | $O(\log_2 N)$ | $O(N)$ | $3.5\times \sim 5.0\times$ |
-| `SimdBPlus`（两级 AVX2，宽度 $w=8$） | $O\!\left(\log_B N \cdot \frac{B}{w}\right)$ | $O\!\left(\log_B N \cdot \frac{B}{w} + B\right)$ | $O(N)$ | $\approx 1.50\times$ |
-| **Fenix B+ Tree** | **$O(\log_2 N)$** *(树高 $\log_B N$)* | **$O(\log_2 N + B)$** | **$O(N)$** *(可向量化)* | **$\approx 1.46\times \sim 1.51\times$** |
+| 数据结构 | 随机读 `[]` | 随机插入 / 删除 | 区间删除（$K$ 个） | 顺序遍历 | 稳态空间倍数（8B 元素） |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `std::vector` / `std::deque` | $O(1)$ | $O(N)$ | $O(N)$ | $O(N)$ | $1.0\times \sim 2.0\times$ |
+| 2 层 `TieredVector` | $O(1)$ | $O(\sqrt{N})$ | $O(K + \sqrt{N})$ | $O(N)$ | $\approx 1.05\times$ |
+| 平衡 BST（AVL / Treap / 红黑树） | $O(\log_2 N)$ | $O(\log_2 N)$ | $O(\log_2 N + K)$ | $O(N)$ | $3.5\times \sim 5.0\times$ |
+| `SimdBPlus`（两级 AVX2，宽度 $w=8$） | $O\!\left(\log_B N \cdot \frac{B}{w}\right)$ | $O\!\left(\log_B N \cdot \frac{B}{w} + B\right)$ | $O\!\left(\log_B N \cdot \frac{B}{w} + B + \frac{K}{B}\right)$ | $O(N)$ | $\approx 1.50\times$ |
+| **Fenix B+ Tree** | **$O(\log_2 N)$** *(树高 $\log_B N$)* | **$O(\log_2 N + B)$** | **$O\!\left(\log_2 N + B + \frac{K}{B}\right)$** | **$O(N)$** *(可向量化)* | **$\approx 1.46\times \sim 1.51\times$** |
 
 *(注：Fenix B+ Tree 的内部 `encode`/`decode` 仅在子节点分裂/合并时触发，每 ~`B/2` 次修改才执行一次，均摊仅 $O(1)$，实测占比 `< 0.5%`。)*
 

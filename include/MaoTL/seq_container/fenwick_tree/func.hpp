@@ -7,7 +7,6 @@
 #include <ranges> // IWYU pragma: keep
 #include <span>
 #include <type_traits>
-#include <utility>
 #ifndef MAOTL_FENWICK_MAX_UNROLL_SIZE
 #define MAOTL_FENWICK_MAX_UNROLL_SIZE 128
 #endif
@@ -31,22 +30,6 @@ static_assert(MAOTL_FENWICK_ENCODE_BLOCK_SIZE <= MAOTL_FENWICK_MAX_UNROLL_SIZE,
               "MAOTL_FENWICK_ENCODE_BLOCK_SIZE must not exceed "
               "MAOTL_FENWICK_MAX_UNROLL_SIZE");
 namespace maotl::fenwick {
-namespace detail {
-template <std::size_t N, typename Fn>
-constexpr void unroll_asc(Fn &&fn) {
-  [&]<std::size_t... Is>(std::index_sequence<Is...>) {
-    (fn(std::integral_constant<std::size_t, Is>{}), ...);
-  }(std::make_index_sequence<N>{});
-}
-
-template <std::size_t N, typename Fn>
-constexpr void unroll_desc(Fn &&fn) {
-  [&]<std::size_t... Is>(std::index_sequence<Is...>) {
-    (fn(std::integral_constant<std::size_t, N - 1 - Is>{}), ...);
-  }(std::make_index_sequence<N>{});
-}
-} // namespace detail
-
 template <std::unsigned_integral T>
 [[nodiscard]] constexpr T next_node(T x) noexcept {
   return static_cast<T>(x | (x + 1));
@@ -59,13 +42,12 @@ template <std::unsigned_integral T>
 template <typename T, size_t N> constexpr void encode(std::span<T, N> data) {
   if constexpr (N != std::dynamic_extent &&
                 N <= MAOTL_FENWICK_MAX_UNROLL_SIZE) {
-    detail::unroll_asc<N>([&](auto ic) {
-      constexpr size_t i = ic.value;
+    template for (constexpr size_t i : std::views::iota(std::size_t{0}, N)) {
       constexpr size_t j = next_node(i);
       if constexpr (j < N) {
         data[j] += data[i];
       }
-    });
+    }
   } else {
     const std::size_t n = data.size();
     constexpr std::size_t B = MAOTL_FENWICK_ENCODE_BLOCK_SIZE;
@@ -91,13 +73,13 @@ template <typename T, size_t N> constexpr void encode(std::span<T, N> data) {
 template <typename T, size_t N> constexpr void decode(std::span<T, N> data) {
   if constexpr (N != std::dynamic_extent &&
                 N <= MAOTL_FENWICK_MAX_UNROLL_SIZE) {
-    detail::unroll_desc<N>([&](auto ic) {
-      constexpr size_t i = ic.value;
+    template for (constexpr size_t k : std::views::iota(std::size_t{0}, N)) {
+      constexpr size_t i = N - 1 - k;
       constexpr size_t j = next_node(i);
       if constexpr (j < N) {
         data[j] -= data[i];
       }
-    });
+    }
   } else {
     const std::size_t n = data.size();
     constexpr std::size_t B = MAOTL_FENWICK_ENCODE_BLOCK_SIZE;
@@ -203,25 +185,30 @@ lower_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
         return {N, data[N - 1]};
       }
     }
-    detail::unroll_desc<static_cast<std::size_t>(std::countr_zero(N))>(
-        [&](auto ic) {
-          constexpr std::size_t step = std::size_t{1} << ic.value;
-          const Type cand = current_value + data[result + step - 1];
-          const bool take = cand < value;
-          result = take ? (result + step) : result;
-          current_value = take ? cand : current_value;
-        });
+    template for (constexpr std::size_t i :
+                  std::views::iota(
+                      std::size_t(0),
+                      static_cast<std::size_t>(std::countr_zero(N))) |
+                      std::views::reverse) {
+      constexpr std::size_t step = std::size_t{1} << i;
+      const Type cand = current_value + data[result + step - 1];
+      const bool take = cand < value;
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
   } else {
-    detail::unroll_desc<static_cast<std::size_t>(std::bit_width(N))>(
-        [&](auto ic) {
-          constexpr std::size_t step = std::size_t{1} << ic.value;
-          const std::size_t idx = result + step - 1;
-          const bool in_bounds = idx < N;
-          const Type cand = current_value + data[in_bounds ? idx : 0];
-          const bool take = in_bounds && (cand < value);
-          result = take ? (result + step) : result;
-          current_value = take ? cand : current_value;
-        });
+    template for (constexpr std::size_t i :
+                  std::views::iota(std::size_t(0),
+                                   static_cast<std::size_t>(std::bit_width(N))) |
+                      std::views::reverse) {
+      constexpr std::size_t step = std::size_t{1} << i;
+      const std::size_t idx = result + step - 1;
+      const bool in_bounds = idx < N;
+      const Type cand = current_value + data[in_bounds ? idx : 0];
+      const bool take = in_bounds && (cand < value);
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
   }
   return {result, current_value};
 }
@@ -258,25 +245,30 @@ upper_bound_with_prefix(std::span<T, N> data, std::type_identity_t<T> value)
         return {N, data[N - 1]};
       }
     }
-    detail::unroll_desc<static_cast<std::size_t>(std::countr_zero(N))>(
-        [&](auto ic) {
-          constexpr std::size_t step = std::size_t{1} << ic.value;
-          const Type cand = current_value + data[result + step - 1];
-          const bool take = cand <= value;
-          result = take ? (result + step) : result;
-          current_value = take ? cand : current_value;
-        });
+    template for (constexpr std::size_t i :
+                  std::views::iota(
+                      std::size_t(0),
+                      static_cast<std::size_t>(std::countr_zero(N))) |
+                      std::views::reverse) {
+      constexpr std::size_t step = std::size_t{1} << i;
+      const Type cand = current_value + data[result + step - 1];
+      const bool take = cand <= value;
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
   } else {
-    detail::unroll_desc<static_cast<std::size_t>(std::bit_width(N))>(
-        [&](auto ic) {
-          constexpr std::size_t step = std::size_t{1} << ic.value;
-          const std::size_t idx = result + step - 1;
-          const bool in_bounds = idx < N;
-          const Type cand = current_value + data[in_bounds ? idx : 0];
-          const bool take = in_bounds && (cand <= value);
-          result = take ? (result + step) : result;
-          current_value = take ? cand : current_value;
-        });
+    template for (constexpr std::size_t i :
+                  std::views::iota(std::size_t(0),
+                                   static_cast<std::size_t>(std::bit_width(N))) |
+                      std::views::reverse) {
+      constexpr std::size_t step = std::size_t{1} << i;
+      const std::size_t idx = result + step - 1;
+      const bool in_bounds = idx < N;
+      const Type cand = current_value + data[in_bounds ? idx : 0];
+      const bool take = in_bounds && (cand <= value);
+      result = take ? (result + step) : result;
+      current_value = take ? cand : current_value;
+    }
   }
   return {result, current_value};
 }

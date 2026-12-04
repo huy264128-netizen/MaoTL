@@ -2,8 +2,8 @@
 
 > **算法名称**：**Fenix B+ Tree**（**Fen**wick-**I**nde**x**ed B+ Tree）  
 > **代码仓库**：[github.com/huy264128-netizen/MaoTL](https://github.com/huy264128-netizen/MaoTL)  
-> **参考实现**：`maotl::flex_sequence`（C++26 Header-Only，见 [flex_sequence.hpp](https://github.com/huy264128-netizen/MaoTL/blob/master/include/MaoTL/seq_container/flex_sequence.hpp) 与 [func.hpp](https://github.com/huy264128-netizen/MaoTL/blob/master/include/MaoTL/seq_container/fenwick_tree/func.hpp)）  
-> **基准代码**：[benchmarks/flex_sequence_bench.cpp](https://github.com/huy264128-netizen/MaoTL/blob/master/benchmarks/flex_sequence_bench.cpp)
+> **参考实现**：`maotl::list`（C++26 Header-Only，见 [list.hpp](https://github.com/huy264128-netizen/MaoTL/blob/master/include/MaoTL/seq_container/list.hpp) 与 [func.hpp](https://github.com/huy264128-netizen/MaoTL/blob/master/include/MaoTL/seq_container/fenwick_tree/func.hpp)）<br>
+> **基准代码**：[benchmarks/list_bench.cpp](https://github.com/huy264128-netizen/MaoTL/blob/master/benchmarks/list_bench.cpp)
 
 ---
 
@@ -11,7 +11,9 @@
 
 动态序列维护（Dynamic List Indexing）要求数据结构同时支持**任意位置插入/删除**、**按位置下标随机访问**以及**高速顺序遍历**。传统连续数组（`std::vector` / `std::deque`）在中间修改时退化为 $O(N)$；传统指针式平衡二叉搜索树（AVL / Treap / 红黑树）虽为 $O(\log N)$，但高树高与指针跳转在现代 CPU 上导致严重的缓存未命中与 3×~5× 内存膨胀；而现有计数 B+ 树（Counted B+ Tree / Rope）在工程上普遍采用内部节点线性扫描，受限于 $O(B)$ 节点内路由。
 
-本文提出并实现了 **Fenix B+ Tree**（参考容器 `maotl::flex_sequence`）：一种在**纯标准可移植标量 C++26** 下，将 **0-based 树状数组（Fenwick Tree）**、**2 的幂无分支 `cmov` 倍增单遍路由**、**对象池连续内存布局**、**模板化紧凑索引（`IndexType`）**、**30% 滞回合并阈值**与**分块 `span` 遍历**深度融合的计数 B+ 树结构。
+本文提出并实现了 **Fenix B+ Tree**（参考容器 `maotl::list`）：一种在**纯标准可移植标量 C++26** 下，将 **0-based 树状数组（Fenwick Tree）**、**2 的幂无分支 `cmov` 倍增单遍路由**、**对象池连续内存布局**、**模板化紧凑索引（`IndexType`）**、**30% 滞回合并阈值**与**分块 `span` 遍历**深度融合的计数 B+ 树结构。
+
+`maotl::list` 是我们已知最快的动态序列。
 
 在 AMD Ryzen AI 9 HX 370（Zen 5，24 MB L3）上的实测表明：
 - **对比二叉平衡树（50 万规模）**：随机读 **`16.3 ns`**，比对象池 AVL 快 **17.8×**、比 GCC `__gnu_pbds` 顺序统计红黑树快 **40×**；随机删插 **`47.0 ns`**，快 **6.8× ~ 12.1×**。
@@ -251,7 +253,7 @@ $$N_{\max} \approx \frac{\eta \alpha^2 B_L}{2 w_{\text{idx}}} \cdot C_{\text{L3}
 
 ## 5. 参数选型指南与后续工作
 
-- **中小规模（$\le 10^6$，通用默认）**：`flex_sequence<T, 128, uint32_t>` —— 写延迟最优、随机读 ~14 ns。
-- **大规模（$10^6 \sim 10^8$）**：`flex_sequence<T, 256, uint32_t>`（8B 元素）或 `flex_sequence<uint32_t, 512, uint32_t>`（4B 索引），兼顾 2~3 层低树高与 ~1.46× 内存占用。
+- **中小规模（$\le 10^6$，通用默认）**：`list<T, 128, uint32_t>` —— 写延迟最优、随机读 ~14 ns。
+- **大规模（$10^6 \sim 10^8$）**：`list<T, 256, uint32_t>`（8B 元素）或 `list<uint32_t, 512, uint32_t>`（4B 索引），兼顾 2~3 层低树高与 ~1.46× 内存占用。
 - **大元素类型（$\text{sizeof}(T) \ge 32\text{B}$）**：使用异构扇出（如 `LeafFanout = 64, InternalFanout = 256`）。
 - **后续工作**：补齐 $O(N)$ 满载 `bulk_load`（进一步将 L3 优势区扩大 3.6×）、区间 `split` / `join`、以及基于 `perf stat` 的硬件性能计数器定量分析。

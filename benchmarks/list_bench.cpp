@@ -1,4 +1,4 @@
-#include "MaoTL/seq_container/flex_sequence.hpp"
+#include "MaoTL/seq_container/list.hpp"
 
 #include <algorithm>
 #include <array>
@@ -603,7 +603,7 @@ void verify_baselines() {
   constexpr std::size_t N = 2000;
   std::mt19937 rng(98765);
   std::vector<std::uint32_t> ref;
-  maotl::flex_sequence<std::uint32_t, 32, std::uint32_t> flex;
+  maotl::list<std::uint32_t, 32, std::uint32_t> flex;
   SimdBPlusSeq<std::uint32_t, 32> simd;
   TieredVector<std::uint32_t, 32> tv;
 
@@ -725,12 +725,12 @@ void run_scale(std::size_t N, std::size_t R, std::size_t M, std::size_t L,
   std::cout << "Container                    | RandIns | Rd ns | RandMix | LocalEd | Itns\n";
   std::cout << "-----------------------------+---------+-------+---------+---------+-----\n";
 
-  bench_runner<maotl::flex_sequence<std::uint32_t, 128, std::uint32_t>>(
-      "flex_sequence<128, u32>", ins_pos, read_pos, mix_pos, local_pos);
-  bench_runner<maotl::flex_sequence<std::uint32_t, 256, std::uint32_t>>(
-      "flex_sequence<256, u32>", ins_pos, read_pos, mix_pos, local_pos);
-  bench_runner<maotl::flex_sequence<std::uint32_t, 512, std::uint32_t>>(
-      "flex_sequence<512, u32>", ins_pos, read_pos, mix_pos, local_pos);
+  bench_runner<maotl::list<std::uint32_t, 128, std::uint32_t>>(
+      "list<128, u32>", ins_pos, read_pos, mix_pos, local_pos);
+  bench_runner<maotl::list<std::uint32_t, 256, std::uint32_t>>(
+      "list<256, u32>", ins_pos, read_pos, mix_pos, local_pos);
+  bench_runner<maotl::list<std::uint32_t, 512, std::uint32_t>>(
+      "list<512, u32>", ins_pos, read_pos, mix_pos, local_pos);
   bench_runner<SimdBPlusSeq<std::uint32_t, 128>>(
       "SimdBPlus<128, AVX2>", ins_pos, read_pos, mix_pos, local_pos);
   bench_runner<SimdBPlusSeq<std::uint32_t, 256>>(

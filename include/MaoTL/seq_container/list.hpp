@@ -28,7 +28,7 @@ using namespace bplustree;
 template <typename T, std::size_t LeafFanout = 128,
           std::unsigned_integral IndexType = std::size_t,
           std::size_t InternalFanout = LeafFanout>
-class flex_sequence {
+class list {
   static_assert(LeafFanout >= 2, "LeafFanout must be at least 2");
   static_assert(InternalFanout >= 2, "InternalFanout must be at least 2");
   static_assert(LeafFanout <= std::numeric_limits<IndexType>::max() / 2,
@@ -1071,14 +1071,14 @@ public:
   // 双向迭代器实现：沿叶子节点的双向链表均摊 O(1) 遍历，IsConst
   // 控制是否为只读迭代器
   template <bool IsConst> class iterator_impl {
-    friend class flex_sequence;
+    friend class list;
     friend class iterator_impl<!IsConst>;
 
     // 指向所属容器的指针类型（const 或非 const）
     using seq_ptr =
-        std::conditional_t<IsConst, const flex_sequence *, flex_sequence *>;
+        std::conditional_t<IsConst, const list *, list *>;
 
-    seq_ptr seq = nullptr;   // 所属 flex_sequence 容器指针（默认构造时为空）
+    seq_ptr seq = nullptr;   // 所属 list 容器指针（默认构造时为空）
     IndexType leaf_id = null_id; // 当前所在叶子节点下标（null_id 表示尾后 end()）
     IndexType offset = 0;        // 当前元素在叶子节点 elements 数组中的偏移
 #ifndef NDEBUG
@@ -1091,7 +1091,7 @@ public:
       assert(generation == seq->generation);
     }
 
-    // 内部构造函数：由 flex_sequence 的 begin()/end() 创建迭代器并记录当前代数
+    // 内部构造函数：由 list 的 begin()/end() 创建迭代器并记录当前代数
     iterator_impl(seq_ptr s, IndexType leaf, IndexType off) noexcept
         : seq(s), leaf_id(leaf), offset(off)
 #ifndef NDEBUG
@@ -1203,7 +1203,7 @@ public:
       std::reverse_iterator<const_iterator>; // 只读反向迭代器
 
   // 默认构造函数：分配初始空叶子节点作为根及首尾叶子
-  flex_sequence() {
+  list() {
     root = leaf_pool.allocate(leaf_node_t{});
     first_leaf = root;
     last_leaf = root;
@@ -1628,5 +1628,5 @@ public:
 };
 
 // 常用的索引序列特化（用于配合 object_pool 存储对象下标，默认扇出 128）
-using index_flex_sequence = flex_sequence<std::size_t, 128, std::size_t>;
+using index_list = list<std::size_t, 128, std::size_t>;
 } // namespace maotl

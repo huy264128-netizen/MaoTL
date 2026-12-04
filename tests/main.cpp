@@ -1,4 +1,4 @@
-#include "MaoTL/seq_container/flex_sequence.hpp"
+#include "MaoTL/seq_container/list.hpp"
 #include "MaoTL/serde/packer.hpp"
 #include "MaoTL/serde/unpacker.hpp"
 
@@ -227,8 +227,8 @@ void test_sequential_unpack_with_offset() {
 }
 
 template <size_t Fanout>
-void test_flex_sequence_with_fanout(size_t count, const char *label) {
-  maotl::flex_sequence<size_t, Fanout> seq;
+void test_list_with_fanout(size_t count, const char *label) {
+  maotl::list<size_t, Fanout> seq;
   std::vector<size_t> ref;
 
   assert(seq.empty());
@@ -272,12 +272,12 @@ void test_flex_sequence_with_fanout(size_t count, const char *label) {
   }
   assert(idx == 0);
 
-  std::cout << "[PASS] flex_sequence<" << Fanout << "> " << label << " ("
+  std::cout << "[PASS] list<" << Fanout << "> " << label << " ("
             << count << " elements)\n";
 }
 
-void test_flex_sequence_iterators() {
-  using Seq = maotl::flex_sequence<int, 3>;
+void test_list_iterators() {
+  using Seq = maotl::list<int, 3>;
   static_assert(std::bidirectional_iterator<Seq::iterator>);
   static_assert(std::bidirectional_iterator<Seq::const_iterator>);
   static_assert(std::ranges::bidirectional_range<Seq>);
@@ -315,7 +315,7 @@ void test_flex_sequence_iterators() {
   assert(it == cit);
 
   // operator-> 测试
-  maotl::flex_sequence<std::string, 3> sseq;
+  maotl::list<std::string, 3> sseq;
   sseq.insert("alpha", 0);
   sseq.insert("beta", 1);
   sseq.insert("gamma", 2);
@@ -328,11 +328,11 @@ void test_flex_sequence_iterators() {
   --end_it;
   assert(*end_it == "delta");
 
-  std::cout << "[PASS] flex_sequence bidirectional iterators\n";
+  std::cout << "[PASS] list bidirectional iterators\n";
 }
 
 template <size_t Fanout>
-void verify_flex_sequence_matches(const maotl::flex_sequence<size_t, Fanout> &seq,
+void verify_list_matches(const maotl::list<size_t, Fanout> &seq,
                                   const std::vector<size_t> &ref) {
   assert(seq.size() == ref.size());
   assert(seq.empty() == ref.empty());
@@ -364,8 +364,8 @@ void verify_flex_sequence_matches(const maotl::flex_sequence<size_t, Fanout> &se
 }
 
 template <size_t Fanout>
-void test_flex_sequence_erase_and_merge(size_t count, const char *label) {
-  maotl::flex_sequence<size_t, Fanout> seq;
+void test_list_erase_and_merge(size_t count, const char *label) {
+  maotl::list<size_t, Fanout> seq;
   std::vector<size_t> ref;
   std::mt19937_64 rng(0xDEADBEEFULL + Fanout);
 
@@ -377,7 +377,7 @@ void test_flex_sequence_erase_and_merge(size_t count, const char *label) {
   }
   const size_t peak_height = seq.tree_height();
   assert(peak_height >= 1);
-  verify_flex_sequence_matches(seq, ref);
+  verify_list_matches(seq, ref);
 
   // 2. 随机混合插入与删除（覆盖左借位、右借位、左合并、右合并及滞回区间）
   for (size_t step = 0; step < count; ++step) {
@@ -399,7 +399,7 @@ void test_flex_sequence_erase_and_merge(size_t count, const char *label) {
       ref.insert(ref.begin() + static_cast<std::ptrdiff_t>(pos), val);
     }
   }
-  verify_flex_sequence_matches(seq, ref);
+  verify_list_matches(seq, ref);
 
   // 3. 持续删除至清空，验证树高坍缩回 0（证明叶子与内部节点合并均生效）
   size_t half = ref.size() / 2;
@@ -408,7 +408,7 @@ void test_flex_sequence_erase_and_merge(size_t count, const char *label) {
     seq.erase(pos);
     ref.erase(ref.begin() + static_cast<std::ptrdiff_t>(pos));
   }
-  verify_flex_sequence_matches(seq, ref);
+  verify_list_matches(seq, ref);
 
   while (!ref.empty()) {
     size_t pos = (ref.size() % 3 == 0)
@@ -429,16 +429,16 @@ void test_flex_sequence_erase_and_merge(size_t count, const char *label) {
     seq.insert(i * 7, pos);
     ref.insert(ref.begin() + static_cast<std::ptrdiff_t>(pos), i * 7);
   }
-  verify_flex_sequence_matches(seq, ref);
+  verify_list_matches(seq, ref);
 
-  std::cout << "[PASS] flex_sequence<" << Fanout << "> erase/merge " << label
+  std::cout << "[PASS] list<" << Fanout << "> erase/merge " << label
             << " (peak_height=" << peak_height << " -> 0)\n";
 }
 
-void test_flex_sequence_borrow_and_merge_targeted() {
+void test_list_borrow_and_merge_targeted() {
   // fanout=4, merge_threshold=1: 精确构造借位（左借/右借）与合并场景
   {
-    maotl::flex_sequence<size_t, 4> seq;
+    maotl::list<size_t, 4> seq;
     std::vector<size_t> ref;
     // 先尾部插入 6 个元素，分裂成 [0,1] (size=2) 和 [2,3,4,5] (size=4)
     for (size_t i = 0; i < 6; ++i) {
@@ -450,7 +450,7 @@ void test_flex_sequence_borrow_and_merge_targeted() {
     // 1 + 4 > 4 无法合并 -> 触发 borrow_leaf_from_right
     seq.erase(0);
     ref.erase(ref.begin());
-    verify_flex_sequence_matches(seq, ref);
+    verify_list_matches(seq, ref);
     assert(seq.tree_height() == 1);
 
     // 继续删至总数 <= 4，触发 merge_leaf_nodes 与根坍缩 -> height == 0
@@ -458,13 +458,13 @@ void test_flex_sequence_borrow_and_merge_targeted() {
     ref.erase(ref.begin());
     seq.erase(0);
     ref.erase(ref.begin());
-    verify_flex_sequence_matches(seq, ref);
+    verify_list_matches(seq, ref);
     assert(seq.tree_height() == 0);
   }
 
   // 构造左满右欠载，触发 borrow_leaf_from_left
   {
-    maotl::flex_sequence<size_t, 4> seq;
+    maotl::list<size_t, 4> seq;
     std::vector<size_t> ref;
     // 插入 4 个元素后在头部再插 2 个，使左叶子 size=4，右叶子 size=2
     for (size_t i = 0; i < 4; ++i) {
@@ -479,13 +479,13 @@ void test_flex_sequence_borrow_and_merge_targeted() {
     // 删掉右叶子元素：右叶子 size=1 <= 1，左叶子 size=4 -> 1 + 4 > 4 触发 borrow_leaf_from_left
     seq.erase(ref.size() - 1);
     ref.pop_back();
-    verify_flex_sequence_matches(seq, ref);
+    verify_list_matches(seq, ref);
     assert(seq.tree_height() == 1);
   }
 
   // 非平凡类型 std::string 的删除与合并
   {
-    maotl::flex_sequence<std::string, 4> sseq;
+    maotl::list<std::string, 4> sseq;
     std::vector<std::string> sref;
     std::mt19937_64 rng(2026);
     for (size_t i = 0; i < 120; ++i) {
@@ -508,27 +508,27 @@ void test_flex_sequence_borrow_and_merge_targeted() {
     assert(sseq.empty() && sseq.tree_height() == 0);
   }
 
-  std::cout << "[PASS] flex_sequence targeted borrow/merge & string erase\n";
+  std::cout << "[PASS] list targeted borrow/merge & string erase\n";
 }
 
-void test_flex_sequence() {
-  test_flex_sequence_with_fanout<2>(200, "min fanout=2 (deep tree)");
-  test_flex_sequence_with_fanout<3>(300, "odd fanout=3");
-  test_flex_sequence_with_fanout<4>(500, "even fanout=4");
-  test_flex_sequence_with_fanout<5>(500, "odd fanout=5");
-  test_flex_sequence_with_fanout<128>(2000, "index_flex_sequence fanout=128");
-  test_flex_sequence_iterators();
-  test_flex_sequence_borrow_and_merge_targeted();
-  test_flex_sequence_erase_and_merge<2>(200, "fanout=2 (threshold=0)");
-  test_flex_sequence_erase_and_merge<3>(300, "fanout=3 (threshold=0)");
-  test_flex_sequence_erase_and_merge<4>(500, "fanout=4 (threshold=1)");
-  test_flex_sequence_erase_and_merge<5>(500, "fanout=5 (threshold=1)");
-  test_flex_sequence_erase_and_merge<10>(800, "fanout=10 (threshold=3)");
-  test_flex_sequence_erase_and_merge<128>(3000, "fanout=128 (threshold=38)");
+void test_list() {
+  test_list_with_fanout<2>(200, "min fanout=2 (deep tree)");
+  test_list_with_fanout<3>(300, "odd fanout=3");
+  test_list_with_fanout<4>(500, "even fanout=4");
+  test_list_with_fanout<5>(500, "odd fanout=5");
+  test_list_with_fanout<128>(2000, "index_list fanout=128");
+  test_list_iterators();
+  test_list_borrow_and_merge_targeted();
+  test_list_erase_and_merge<2>(200, "fanout=2 (threshold=0)");
+  test_list_erase_and_merge<3>(300, "fanout=3 (threshold=0)");
+  test_list_erase_and_merge<4>(500, "fanout=4 (threshold=1)");
+  test_list_erase_and_merge<5>(500, "fanout=5 (threshold=1)");
+  test_list_erase_and_merge<10>(800, "fanout=10 (threshold=3)");
+  test_list_erase_and_merge<128>(3000, "fanout=128 (threshold=38)");
 
   // 自定义 IndexType 测试（uint32_t 与 uint16_t）
   {
-    maotl::flex_sequence<std::uint32_t, 128, std::uint32_t> seq32;
+    maotl::list<std::uint32_t, 128, std::uint32_t> seq32;
     std::vector<std::uint32_t> ref32;
     std::mt19937 rng(3232);
     for (std::uint32_t i = 0; i < 2000; ++i) {
@@ -551,7 +551,7 @@ void test_flex_sequence() {
     }
     assert(idx == ref32.size());
 
-    maotl::flex_sequence<std::size_t, 32, std::uint16_t> seq16;
+    maotl::list<std::size_t, 32, std::uint16_t> seq16;
     for (std::uint16_t i = 0; i < 500; ++i) {
       seq16.insert(i * 3, i / 2);
     }
@@ -560,14 +560,14 @@ void test_flex_sequence() {
       seq16.erase(0);
     }
     assert(seq16.empty() && seq16.tree_height() == 0);
-    std::cout << "[PASS] flex_sequence custom IndexType (uint32_t & uint16_t)\n";
+    std::cout << "[PASS] list custom IndexType (uint32_t & uint16_t)\n";
   }
 
   // 异构扇出测试（LeafFanout != InternalFanout，含平凡与非平凡类型）
   {
     auto run_hetero = []<typename T, std::size_t LF, std::size_t IF>(
                           auto make_val, std::size_t n) {
-      maotl::flex_sequence<T, LF, std::uint32_t, IF> seq;
+      maotl::list<T, LF, std::uint32_t, IF> seq;
       std::vector<T> ref;
       std::mt19937 rng(LF * 1000 + IF);
       for (std::size_t i = 0; i < n; ++i) {
@@ -599,13 +599,13 @@ void test_flex_sequence() {
         [](std::size_t i) { return i * 11; }, 400);
     run_hetero.template operator()<std::string, 3, 5>(
         [](std::size_t i) { return "h-" + std::to_string(i); }, 200);
-    std::cout << "[PASS] flex_sequence heterogeneous fanout (Leaf != Internal)\n";
+    std::cout << "[PASS] list heterogeneous fanout (Leaf != Internal)\n";
   }
 
   // 区间删除 erase(first, last) / erase_count / clear 压力测试
   {
     auto test_range_erase = []<std::size_t LF, std::size_t IF>(std::size_t n) {
-      maotl::flex_sequence<std::size_t, LF, std::uint32_t, IF> seq;
+      maotl::list<std::size_t, LF, std::uint32_t, IF> seq;
       std::vector<std::size_t> ref;
       std::mt19937_64 rng(0x55AA00ULL + LF * 31 + IF);
 
@@ -690,7 +690,7 @@ void test_flex_sequence() {
     test_range_erase.template operator()<128, 128>(3000);
 
     // 非平凡类型 std::string 区间删除
-    maotl::flex_sequence<std::string, 4> sseq;
+    maotl::list<std::string, 4> sseq;
     std::vector<std::string> sref;
     for (std::size_t i = 0; i < 120; ++i) {
       std::string s = "range-" + std::to_string(i);
@@ -705,13 +705,13 @@ void test_flex_sequence() {
     }
     sseq.clear();
     assert(sseq.empty() && sseq.tree_height() == 0);
-    std::cout << "[PASS] flex_sequence range erase (erase[first,last), erase_count, clear)\n";
+    std::cout << "[PASS] list range erase (erase[first,last), erase_count, clear)\n";
   }
 
   // 区间插入 + 区间读写 + 区间分块遍历压力测试
   {
     auto test_range_rw_insert = []<std::size_t LF, std::size_t IF>() {
-      maotl::flex_sequence<std::size_t, LF, std::uint32_t, IF> seq;
+      maotl::list<std::size_t, LF, std::uint32_t, IF> seq;
       std::vector<std::size_t> ref;
       std::mt19937_64 rng(0xCAFE00ULL + LF * 17 + IF);
 
@@ -805,17 +805,17 @@ void test_flex_sequence() {
     test_range_rw_insert.template operator()<128, 128>();
 
     // 初始化列表重载 + 非平凡类型 std::string
-    maotl::flex_sequence<std::string, 4> sseq;
+    maotl::list<std::string, 4> sseq;
     sseq.insert(0, {"a", "b", "c", "d", "e", "f"});
     sseq.insert(2, {"x1", "x2", "x3", "x4", "x5"});
     sseq.write_range(1, {"B", "X1", "X2"});
     auto sub = sseq.read_range(0, 5);
     assert((sub == std::vector<std::string>{"a", "B", "X1", "X2", "x3"}));
-    std::cout << "[PASS] flex_sequence range insert, read_range, write_range, chunk[first,last)\n";
+    std::cout << "[PASS] list range insert, read_range, write_range, chunk[first,last)\n";
   }
 
   // 非平凡类型测试
-  maotl::flex_sequence<std::string, 4> sseq;
+  maotl::list<std::string, 4> sseq;
   std::vector<std::string> sref;
   for (size_t i = 0; i < 100; ++i) {
     size_t pos = i % (sref.size() + 1);
@@ -827,7 +827,7 @@ void test_flex_sequence() {
   for (size_t i = 0; i < sref.size(); ++i) {
     assert(sseq[i] == sref[i]);
   }
-  std::cout << "[PASS] flex_sequence<std::string, 4> (100 elements)\n";
+  std::cout << "[PASS] list<std::string, 4> (100 elements)\n";
 
   // bulk_load 与右边界尾插满载优化测试
   {
@@ -835,7 +835,7 @@ void test_flex_sequence() {
     for (std::uint32_t i = 0; i < 5000; ++i) {
       data[i] = i * 7 + 3;
     }
-    maotl::flex_sequence<std::uint32_t, 16, std::uint32_t, 8> bseq;
+    maotl::list<std::uint32_t, 16, std::uint32_t, 8> bseq;
     bseq.bulk_load({});
     assert(bseq.empty() && bseq.tree_height() == 0);
 
@@ -862,7 +862,7 @@ void test_flex_sequence() {
     }
 
     // 顺序尾插满载测试 + 立即尾删触发借位/合并
-    maotl::flex_sequence<std::uint32_t, 8, std::uint32_t, 8> tseq;
+    maotl::list<std::uint32_t, 8, std::uint32_t, 8> tseq;
     for (std::uint32_t i = 0; i < 500; ++i) {
       tseq.insert(i, tseq.size());
     }
@@ -874,7 +874,7 @@ void test_flex_sequence() {
       tseq.erase(static_cast<std::uint32_t>(i));
     }
     assert(tseq.empty() && tseq.tree_height() == 0);
-    std::cout << "[PASS] flex_sequence bulk_load & right-edge tail-append\n";
+    std::cout << "[PASS] list bulk_load & right-edge tail-append\n";
   }
 }
 
@@ -887,7 +887,7 @@ int main() {
   test_span_serialization();
   test_structs_and_packable();
   test_sequential_unpack_with_offset();
-  test_flex_sequence();
+  test_list();
 
   std::cout << "\nAll tests passed!\n";
   return 0;

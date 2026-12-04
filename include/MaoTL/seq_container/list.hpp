@@ -21,10 +21,27 @@
 namespace maotl {
 using namespace bplustree;
 
-// 基于计数 B+ 树与 0-based 树状数组（Fenwick Tree）的线性序列容器
-// 支持按位置下标 O(log N) 随机访问与插入，以及均摊 O(1) 双向顺序遍历
-// LeafFanout / InternalFanout 分别控制叶子与内部节点扇出（默认相同，支持异构调优）
-// IndexType 控制节点下标、子树计数与偏移量的无符号整数类型（如 uint32_t 可将内部节点体积减半）
+/// 动态序列，支持按下标访问、插入、删除以及双向遍历。
+/// 所有下标从 0 开始，区间统一使用半开形式 `[first, last)`。
+/// 调用者须满足各方法的下标和区间前置条件。调试版使用断言检查。
+///
+/// 执行非空插入、删除、`clear()`、`bulk_load()` 或对容器赋值后，
+/// 请重新取得该容器的迭代器、元素引用、指针及分块 span。
+/// 移动容器后也应丢弃原容器的迭代器与视图。
+/// 仅修改元素值（例如通过 `operator[]` 或 `write_range()`）可继续使用这些句柄。
+///
+/// @tparam T 元素类型。节点使用预建数组存放元素，要求可默认构造。
+/// 按值插入和节点搬移还要求相应的移动操作，批量复制接口要求可复制赋值。
+/// @tparam LeafFanout 每个叶子节点容纳的最大元素数。
+/// @tparam IndexType 存储下标、节点编号和子树计数的无符号类型。
+/// 选择能容纳序列总长度及节点编号的类型，节点编号还需避开保留的空节点哨兵。
+/// @tparam InternalFanout 每个内部节点容纳的最大子节点数。
+/// @code
+/// maotl::list<int> xs;
+/// xs.insert(0, {10, 20, 30});
+/// xs.insert(99, 1);  // {10, 99, 20, 30}
+/// xs.erase(2, 4);    // {10, 99}
+/// @endcode
 template <typename T, std::size_t LeafFanout = 128,
           std::unsigned_integral IndexType = std::size_t,
           std::size_t InternalFanout = LeafFanout>
@@ -50,7 +67,8 @@ private:
                     IndexType>;
   using leaf_node_t = leaf_node<T, LeafFanout, IndexType>;
 
-  // 叶子元素块搬移辅助：平凡可拷贝类型直接走 memmove/memcpy，非平凡类型走 std::move
+  // 把 `arr[from, from + count)` 右移 `dist` 个槽位，为插入腾出空间。
+  // 源和目标范围可重叠，均须落在已构造的数组内。移动后由调用方填入腾出的槽位。
   static void shift_elements_right(T *arr, std::size_t from, std::size_t count,
                                    std::size_t dist) {
     if (count == 0) {
@@ -66,6 +84,8 @@ private:
     }
   }
 
+  // 把 `arr[from, from + count)` 左移 `dist` 个槽位，用于填补删除留下的空位。
+  // 要求 `dist <= from` 且两个范围在已构造的数组内。由调用方调整有效长度和清理尾部。
   static void shift_elements_left(T *arr, std::size_t from, std::size_t count,
                                   std::size_t dist) {
     if (count == 0) {
@@ -80,6 +100,8 @@ private:
     }
   }
 
+  // 将 `src` 的前 `count` 个元素转移到 `dst`。两个范围须互不重叠。
+  // 要求目标槽位已构造。调用方负责更新节点长度及处理移动后的源槽位。
   static void move_elements(T *dst, T *src, std::size_t count) {
     if (count == 0) {
       return;
@@ -93,6 +115,8 @@ private:
     }
   }
 
+  // 将 `src` 的前 `count` 个元素复制到 `dst`。两个范围须互不重叠。
+  // 目标槽位须已构造。`count == 0` 时直接返回。
   static void copy_elements(T *dst, const T *src, std::size_t count) {
     if (count == 0) {
       return;
@@ -104,7 +128,8 @@ private:
     }
   }
 
-  // 定位全局下标 position 所在的 {leaf_id, offset}，复杂度 O(log N)
+  // 将全局下标 `position` 映射为 `{leaf_id, offset}`，要求 `position < size()`。
+  // 用于在叶子级操作时只做一次树查找。固定扇出时复杂度为 O(log N)。
   std::pair<IndexType, IndexType> locate_leaf(IndexType position) const {
     assert(position < size());
     IndexType node_id = root;
@@ -117,8 +142,9 @@ private:
     return {node_id, position};
   }
 
-  // 递归在子树 node_id（高度 h）的局部位置 position 处批量插入 values
-  // 若当前节点发生一次或多次分裂，按从左到右顺序返回所有新生成的右兄弟节点下标
+  // 在以 `node_id` 为根、高度为 `h` 的子树内批量插入 `values`。
+  // `position` 为从子树开头计数的偏移，允许等于子树元素数。调用方提供非空的独立输入。
+  // 更新原节点并按从左到右的顺序返回新右兄弟编号，供父节点回插。空结果表示无需回插。
   std::vector<IndexType> insert_range(std::span<const T> values,
                                       IndexType position, IndexType node_id,
                                       std::size_t h) {
@@ -344,8 +370,8 @@ private:
       0; // 结构修改代数，用于 Debug 模式下检测失效迭代器（允许无符号回绕）
 #endif
 
-  // 将已满的内部节点 index
-  // 一分为二，后半部分迁移至新分配的右兄弟节点并返回其下标
+  // 分裂内部池中已满的节点 `index`。保留左半部，重建两侧的权重索引。
+  // 返回新右兄弟节点的编号，调用方负责在父节点中登记新兄弟及更新权重。
   IndexType split_internal_node(IndexType index) {
     IndexType new_node = internal_pool.allocate(internal_node_t{});
     constexpr IndexType old_size = static_cast<IndexType>(InternalFanout / 2);
@@ -373,15 +399,17 @@ private:
     return new_node;
   }
 
-  // 查询内部节点 index 所覆盖子树的元素总数
+  // 查询内部池中非空节点 `index` 的子树元素总数。
+  // 取最后一个有效子节点槽位的 Fenwick 前缀和。
   IndexType get_internal_weight(IndexType index) const {
     return fenwick::query(std::span{internal_pool[index].metadata},
                           static_cast<std::size_t>(internal_pool[index].size) -
                               1);
   }
 
-  // 在未满的内部节点 node_id 中，更新 slot_id 权重为 left_weight，并在其后插入
-  // (new_child_id, right_weight)
+  // 在仍有空槽的内部节点 `node_id` 中登记一次子节点分裂。
+  // `slot_id` 指向保留的左子节点。将其权重更新为 `left_weight`，
+  // 再在右侧插入编号为 `new_child_id`、权重为 `right_weight` 的子节点。
   void insert_child_into_nonfull(IndexType node_id, std::size_t slot_id,
                                  IndexType left_weight, IndexType new_child_id,
                                  IndexType right_weight) {
@@ -403,8 +431,9 @@ private:
     fenwick::encode(std::span{node.metadata});
   }
 
-  // 处理子节点分裂后向父节点 node_id 回插新子节点；若 node_id
-  // 已满则先分裂再插入，返回新右兄弟或 null_id
+  // 将分裂产生的新右子节点及左右权重回填到父节点 `node_id`。
+  // `selected_slot_id` 指向原子节点。若父节点也需分裂，返回其新右兄弟编号，
+  // 由上一层登记。返回 `null_id` 表示本层已吸收分裂。
   IndexType handle_child_split(IndexType node_id, std::size_t selected_slot_id,
                                IndexType left_weight, IndexType new_child_id,
                                IndexType right_weight) {
@@ -425,10 +454,9 @@ private:
     return null_id;
   }
 
-  // 递归在以 node_id 为根、高度为 height 的子树中于局部偏移 position 处插入
-  // object 若当前节点发生分裂，返回新生成的右兄弟节点下标，否则返回 null_id
-  // 不建议直接存很大的 object（按值传入是有意为之，大对象建议搭配 object_pool
-  // 存索引）
+  // 向以 `node_id` 为根、高度为 `height` 的子树插入 `object`。
+  // `position` 是子树内的插入偏移，允许等于子树元素数。返回新右兄弟编号，
+  // 供上一层登记。返回 `null_id` 表示本层无需新增兄弟。
   IndexType insert(T object, IndexType position, IndexType node_id,
                    std::size_t height) {
     if (height > 1) {
@@ -524,7 +552,9 @@ private:
     }
   }
 
-  // 子节点合并后，从父节点 node_id 中更新 left_slot 权重并移除其右侧已被合并的子节点
+  // 合并一对子节点后，清理父节点 `node_id` 的槽位和计数。
+  // `left_slot` 为合并后保留的左槽，`new_left_weight` 为合并后的元素数。
+  // 移除紧随其后的右槽。右子节点的回收由合并操作完成。
   void remove_child_after_merge(IndexType node_id, std::size_t left_slot,
                                 IndexType new_left_weight) {
     auto &node = internal_pool[node_id];
@@ -544,7 +574,8 @@ private:
     fenwick::encode(std::span{node.metadata});
   }
 
-  // 子节点借位（重分布）后，同步更新父节点中相邻两个槽位的子树权重
+  // 在借位后同步父节点 `node_id` 中相邻子树的计数。
+  // 从 `left_slot` 起分别写入左右子树调整后的 `left_weight` 和 `right_weight`。
   void update_two_weights(IndexType node_id, std::size_t left_slot,
                           IndexType left_weight, IndexType right_weight) {
     auto &meta = internal_pool[node_id].metadata;
@@ -552,7 +583,9 @@ private:
     fenwick::set(std::span{meta}, right_weight, left_slot + 1);
   }
 
-  // 将右叶子 right_id 合并入左叶子 left_id，维护叶子双向链表并回收 right_id
+  // 将相邻右叶子 `right_id` 的元素顺序追加到左叶子 `left_id`。
+  // 要求两叶子的元素数之和不超过叶子容量。更新叶子链表并将右叶子归还对象池，
+  // 调用方随后移除父节点的右槽并更新左槽权重。
   void merge_leaf_nodes(IndexType left_id, IndexType right_id) {
     auto &left = leaf_pool[left_id];
     auto &right = leaf_pool[right_id];
@@ -570,7 +603,8 @@ private:
     leaf_pool.deallocate(right_id);
   }
 
-  // 从左叶子向右侧欠载叶子借入一半差额元素，平衡两叶子负载
+  // 重新分配一对相邻叶子的元素。要求左侧至少比右侧多两个元素。
+  // 将数量差的一半从左叶子末尾移到右叶子开头，由调用方同步父节点权重。
   void borrow_leaf_from_left(IndexType left_id, IndexType right_id) {
     auto &left = leaf_pool[left_id];
     auto &right = leaf_pool[right_id];
@@ -592,7 +626,8 @@ private:
     right.size = static_cast<IndexType>(right.size + move_count);
   }
 
-  // 从右叶子向左侧欠载叶子借入一半差额元素，平衡两叶子负载
+  // 重新分配一对相邻叶子的元素。要求右侧至少比左侧多两个元素。
+  // 将数量差的一半从右叶子开头移到左叶子末尾，由调用方同步父节点权重。
   void borrow_leaf_from_right(IndexType left_id, IndexType right_id) {
     auto &left = leaf_pool[left_id];
     auto &right = leaf_pool[right_id];
@@ -614,7 +649,8 @@ private:
     right.size = static_cast<IndexType>(right.size - move_count);
   }
 
-  // 将右内部节点 right_id 合并入左内部节点 left_id 并回收 right_id
+  // 将相邻右内部节点的子节点和权重追加到左内部节点，并回收右内部节点。
+  // 要求合并后的子节点数不超过内部节点容量。调用方随后更新父节点的槽位和权重。
   void merge_internal_nodes(IndexType left_id, IndexType right_id) {
     auto &left = internal_pool[left_id];
     auto &right = internal_pool[right_id];
@@ -632,7 +668,8 @@ private:
     internal_pool.deallocate(right_id);
   }
 
-  // 从左内部节点向右侧欠载内部节点借入一半差额子节点，平衡两节点负载
+  // 在两个相邻内部节点间借位。要求左侧至少比右侧多两个子节点。
+  // 将数量差的一半连同权重从左侧末尾移到右侧开头，再由调用方同步父节点权重。
   void borrow_internal_from_left(IndexType left_id, IndexType right_id) {
     auto &left = internal_pool[left_id];
     auto &right = internal_pool[right_id];
@@ -663,7 +700,8 @@ private:
     fenwick::encode(std::span{right.metadata});
   }
 
-  // 从右内部节点向左侧欠载内部节点借入一半差额子节点，平衡两节点负载
+  // 在两个相邻内部节点间借位。要求右侧至少比左侧多两个子节点。
+  // 将数量差的一半连同权重从右侧开头移到左侧末尾，再由调用方同步父节点权重。
   void borrow_internal_from_right(IndexType left_id, IndexType right_id) {
     auto &left = internal_pool[left_id];
     auto &right = internal_pool[right_id];
@@ -694,8 +732,9 @@ private:
     fenwick::encode(std::span{right.metadata});
   }
 
-  // 处理父节点 node_id 中槽位 slot_id 的欠载子节点（优先与相邻兄弟合并，否则向兄弟借位重分布）
-  // 若父节点因合并子节点而自身欠载，返回 true
+  // 处理内部节点 `node_id` 中 `slot_id` 处的欠载子节点。
+  // `ChildIsLeaf` 指明子节点来自叶子池还是内部池。优先合并，其次借位，
+  // 同时同步父节点计数。合并导致父节点欠载时返回 `true`，供上一层重平衡。
   template <bool ChildIsLeaf>
   bool rebalance_child(IndexType node_id, std::size_t slot_id) {
     constexpr std::size_t child_cap = ChildIsLeaf ? LeafFanout : InternalFanout;
@@ -802,8 +841,8 @@ private:
     return false;
   }
 
-  // 递归删除以 node_id 为根、高度为 height 的子树中局部偏移 position 处的元素
-  // 若当前节点删除后进入欠载状态（size <= 对应阈值），返回 true 交由父节点重平衡
+  // 递归删除子树 `node_id`（高度 `height`）内偏移为 `position` 的有效元素。
+  // 回溯时更新权重并处理欠载。返回 `true` 表示调用方需要对当前子树做重平衡。
   bool erase(IndexType position, IndexType node_id, std::size_t height) {
     if (height > 1) {
       auto [selected_slot_id, prefix_sum] =
@@ -844,7 +883,8 @@ private:
     }
   }
 
-  // 整棵子树递归销毁并回收到对象池，同时摘除其中所有叶子节点的双向链表连接
+  // 递归回收节点 `node_id`（高度 `h`）以及全部后代，摘除对应的叶子链表片段。
+  // 用于整棵子树被删除区间覆盖的场景。调用方负责清理父节点中的对应槽位。
   void destroy_subtree(IndexType node_id, std::size_t h) {
     if (h == 0) {
       const IndexType prev_id = leaf_pool[node_id].prev;
@@ -869,7 +909,8 @@ private:
     internal_pool.deallocate(node_id);
   }
 
-  // 从内部节点 node_id 中直接移除指定槽位 slot_id（用于整棵子树被区间删除裁剪后）
+  // 子树回收后移除内部节点 `node_id` 的有效槽位 `slot_id`。
+  // 后续子节点和权重前移一位，再重新编码权重索引。
   void remove_single_child(IndexType node_id, std::size_t slot_id) {
     auto &node = internal_pool[node_id];
     fenwick::decode(std::span{node.metadata});
@@ -887,8 +928,9 @@ private:
     fenwick::encode(std::span{node.metadata});
   }
 
-  // 递归删除子树 node_id（高度 h）内的半开区间 [first, last)
-  // 完整覆盖的中间子树直接整棵裁剪回收，仅对左右边界路径做重平衡
+  // 区间删除后检查父节点 `node_id` 在 `slot_id` 处保留的边界子节点。
+  // 按 `ChildIsLeaf` 选择节点池和欠载阈值。若发生合并，继续检查合并结果所在槽位，
+  // 直到该位置无需重平衡或父节点只剩一个子节点。
   template <bool ChildIsLeaf>
   void rebalance_if_needed(IndexType node_id, std::size_t slot_id) {
     constexpr IndexType thresh =
@@ -917,6 +959,9 @@ private:
     }
   }
 
+  // 删除子树 `node_id`（高度 `h`）内的非空局部区间 `[first, last)`。
+  // 要求 `last` 不超过子树元素数。完整覆盖的子树直接回收，保留的边界子树按需重平衡。
+  // 返回 `true` 表示调用方需要对当前子树做重平衡。
   bool erase_range(IndexType first, IndexType last, IndexType node_id,
                    std::size_t h) {
     assert(first < last);
@@ -1085,13 +1130,15 @@ public:
     std::size_t generation = 0; // 创建时的容器代数，用于检测失效迭代器
 #endif
 
-    // 断言迭代器绑定了有效容器且未因容器结构修改而失效
+    // 在解引用、移动或比较前检查迭代器已绑定，且调试版代数与容器相符。
+    // 具体操作仍需检查当前位置是否允许解引用或移动。
     void assert_valid() const noexcept {
       assert(seq != nullptr);
       assert(generation == seq->generation);
     }
 
-    // 内部构造函数：由 list 的 begin()/end() 创建迭代器并记录当前代数
+    // 由容器创建迭代器并记录调试版代数。对元素位置传入叶子编号及叶内偏移，
+    // 对尾后位置传入 `null_id` 和偏移 0。
     iterator_impl(seq_ptr s, IndexType leaf, IndexType off) noexcept
         : seq(s), leaf_id(leaf), offset(off)
 #ifndef NDEBUG
@@ -1112,10 +1159,12 @@ public:
     using reference =
         std::conditional_t<IsConst, const T &, T &>; // 元素引用类型
 
-    // 默认构造一个未绑定容器的空迭代器
+    /// 构造未绑定容器的迭代器，例如 `list<int>::iterator it{};`。
+    /// 可赋值为 `xs.begin()` 后再用于遍历。两个默认构造的同类型迭代器相等。
     iterator_impl() = default;
 
-    // 允许从非 const 迭代器隐式转换为 const 迭代器
+    /// 将可变迭代器转换为指向同一位置的只读迭代器。
+    /// 例如 `list<int>::const_iterator it = xs.begin();`。转换沿用源迭代器的有效期。
     template <bool OtherConst>
       requires(IsConst && !OtherConst)
     iterator_impl(const iterator_impl<OtherConst> &other) noexcept
@@ -1127,17 +1176,20 @@ public:
     {
     }
 
-    // 解引用，返回当前指向元素的引用
+    /// 返回当前位置的元素引用。要求迭代器有效且指向元素。
+    /// 例如 `*xs.begin() = 42;` 修改非空序列的首元素。只读迭代器返回 `const T&`。
     reference operator*() const noexcept {
       assert_valid();
       assert(leaf_id != null_id);
       return seq->leaf_pool[leaf_id].elements[offset];
     }
 
-    // 成员访问运算符，返回当前指向元素的地址
+    /// 返回当前元素的地址，适用于 `it->member`。
+    /// 前置条件同 `operator*()`，指针的有效期与元素引用相同。
     pointer operator->() const noexcept { return std::addressof(**this); }
 
-    // 前置递增：向后移动一个元素，到达叶子末尾时跳至下一个叶子（或 end()）
+    /// 将有效且指向元素的迭代器移到下一位置，返回迭代器自身。
+    /// 递增尾元素的迭代器得到 `end()`。例如 `++it;`。
     iterator_impl &operator++() noexcept {
       assert_valid();
       assert(leaf_id != null_id);
@@ -1149,15 +1201,17 @@ public:
       return *this;
     }
 
-    // 后置递增：返回自增前的迭代器副本
+    /// 将迭代器移到下一位置并返回移动前的副本，前置条件同前置递增。
+    /// 例如 `auto value = *it++;` 读取当前位置后继续遍历。
     iterator_impl operator++(int) noexcept {
       iterator_impl tmp = *this;
       ++(*this);
       return tmp;
     }
 
-    // 前置递减：向前移动一个元素；若处于 end()
-    // 则回退至最后一个元素，到达叶子首部时跳至前一个叶子
+    /// 将迭代器移到前一位置并返回迭代器自身。
+    /// 要求迭代器有效且位于首元素之后。`auto it = xs.end(); --it;`
+    /// 可在非空序列上取得尾元素的迭代器。
     iterator_impl &operator--() noexcept {
       assert_valid();
       if (leaf_id == null_id) {
@@ -1174,15 +1228,16 @@ public:
       return *this;
     }
 
-    // 后置递减：返回自减前的迭代器副本
+    /// 将迭代器移到前一位置并返回移动前的副本，前置条件同前置递减。
+    /// 例如 `auto old = it--;` 保留原位置并回退一步。
     iterator_impl operator--(int) noexcept {
       iterator_impl tmp = *this;
       --(*this);
       return tmp;
     }
 
-    // 相等比较：支持 iterator 与 const_iterator
-    // 混合比较，并在双方非空时校验代数有效性
+    /// 比较迭代器所绑定的容器和位置，支持与只读迭代器混合比较。
+    /// 已绑定容器的参数必须有效。例如 `it != xs.cend()` 可用作遍历条件。
     template <bool OtherConst>
     bool operator==(const iterator_impl<OtherConst> &other) const noexcept {
       if (seq != nullptr) {
@@ -1202,14 +1257,16 @@ public:
   using const_reverse_iterator =
       std::reverse_iterator<const_iterator>; // 只读反向迭代器
 
-  // 默认构造函数：分配初始空叶子节点作为根及首尾叶子
+  /// 构造一个空序列，`size() == 0` 且 `begin() == end()`。
+  /// 例如 `maotl::list<int> xs;`，随后可调用 `xs.insert(0, {1, 2});`。
   list() {
     root = leaf_pool.allocate(leaf_node_t{});
     first_leaf = root;
     last_leaf = root;
   }
 
-  // 返回指向首元素的可变迭代器；容器为空时返回 end()
+  /// 返回首元素的可变双向迭代器，空序列返回 `end()`。
+  /// 例如 `for (auto it = xs.begin(); it != xs.end(); ++it) { ++*it; }`。
   iterator begin() noexcept {
     if (empty()) {
       return end();
@@ -1217,10 +1274,12 @@ public:
     return iterator(this, first_leaf, 0);
   }
 
-  // 返回尾后可变迭代器
+  /// 返回尾后可变迭代器，作为正向遍历的终点。
+  /// 尾后位置不可解引用或递增。容器非空时可递减该迭代器以访问尾元素。
   iterator end() noexcept { return iterator(this, null_id, 0); }
 
-  // 返回指向首元素的只读迭代器；容器为空时返回 end()
+  /// 返回首元素的只读双向迭代器，空序列返回 `end()`。
+  /// 例如通过 `const auto& view = xs;` 调用 `view.begin()` 读取首元素。
   const_iterator begin() const noexcept {
     if (empty()) {
       return end();
@@ -1228,40 +1287,52 @@ public:
     return const_iterator(this, first_leaf, 0);
   }
 
-  // 返回尾后只读迭代器
+  /// 返回尾后只读迭代器，供 `const` 容器的正向遍历比较。
+  /// 例如 `it != view.end()`。递减前要求容器非空。
   const_iterator end() const noexcept {
     return const_iterator(this, null_id, 0);
   }
 
-  // 返回指向首元素的只读迭代器
+  /// 从任意容器对象显式取得只读首迭代器，空序列返回 `cend()`。
+  /// 与 `cend()` 配对，例如 `std::find(xs.cbegin(), xs.cend(), 42)`。
   const_iterator cbegin() const noexcept { return begin(); }
 
-  // 返回尾后只读迭代器
+  /// 从任意容器对象显式取得只读尾后迭代器。
+  /// 用于比较遍历是否结束。访问最后一个元素前须确认非空并先递减迭代器。
   const_iterator cend() const noexcept { return end(); }
 
-  // 返回指向尾元素的可变反向迭代器
+  /// 从尾元素开始反向遍历，可通过解引用修改元素，空序列返回 `rend()`。
+  /// 例如 `for (auto it = xs.rbegin(); it != xs.rend(); ++it) { ++*it; }`。
   reverse_iterator rbegin() noexcept { return reverse_iterator(end()); }
 
-  // 返回首前可变反向迭代器
+  /// 返回首元素之前的可变反向迭代器，作为反向遍历终点。
+  /// 反向遍历递增迭代器，抵达 `rend()` 时结束。该位置不可解引用。
   reverse_iterator rend() noexcept { return reverse_iterator(begin()); }
 
-  // 返回指向尾元素的只读反向迭代器
+  /// 返回指向尾元素的只读反向迭代器，空序列返回 `rend()`。
+  /// 例如通过 `const auto& view = xs;` 调用 `view.rbegin()`。
   const_reverse_iterator rbegin() const noexcept {
     return const_reverse_iterator(end());
   }
 
-  // 返回首前只读反向迭代器
+  /// 返回首元素之前的只读反向迭代器。
+  /// 可用 `it != view.rend()` 判断反向遍历是否继续。该位置不可解引用。
   const_reverse_iterator rend() const noexcept {
     return const_reverse_iterator(begin());
   }
 
-  // 返回指向尾元素的只读反向迭代器
+  /// 从任意容器对象显式取得指向尾元素的只读反向迭代器。
+  /// 与 `crend()` 配对使用，空序列返回 `crend()`。
   const_reverse_iterator crbegin() const noexcept { return rbegin(); }
 
-  // 返回首前只读反向迭代器
+  /// 从任意容器对象显式取得首元素之前的只读反向迭代器。
+  /// 用 `xs.crbegin() == xs.crend()` 可判断反向范围是否为空。该位置不可解引用。
   const_reverse_iterator crend() const noexcept { return rend(); }
 
-  // 按叶子分块遍历（可变 span），暴露连续内存切片以支持编译器 SIMD 自动向量化
+  /// 按序为每个非空叶子调用 `fn(std::span<T>)`。空序列调用零次。
+  /// 每块内存连续，可原地修改元素。回调期间禁止对本容器做结构修改。
+  /// 遍历 B 个叶子需要 O(B)，另计回调开销。
+  /// 例如 `xs.for_each_chunk([](std::span<int> part) { for (int& x : part) ++x; });`。
   template <typename Fn> void for_each_chunk(Fn &&fn) {
     if (empty()) {
       return;
@@ -1272,7 +1343,9 @@ public:
     }
   }
 
-  // 按叶子分块遍历（只读 span），暴露连续内存切片以支持编译器 SIMD 自动向量化
+  /// 按序为每个非空叶子调用 `fn(std::span<const T>)`。空序列调用零次。
+  /// 回调期间禁止对本容器做结构修改。块边界由树的叶子分布决定。
+  /// 例如 `view.for_each_chunk([&](std::span<const int> part) { count += part.size(); });`。
   template <typename Fn> void for_each_chunk(Fn &&fn) const {
     if (empty()) {
       return;
@@ -1283,7 +1356,11 @@ public:
     }
   }
 
-  // 按叶子分块遍历半开区间 [first, last)（可变 span），复杂度 O(log N + K)
+  /// 按序为区间内的连续切片调用 `fn(std::span<T>)`，切片可原地修改。
+  /// 要求 `first <= last <= size()`。空区间调用零次，首尾切片可能只覆盖叶子的一部分。
+  /// 回调期间禁止对本容器做结构修改。
+  /// 固定扇出时定位和遍历 B 个切片需要 O(log N + B)，另计回调开销。
+  /// 例如 `xs.for_each_chunk(1, 3, update);` 将下标 1、2 处的元素分块交给 `update`。
   template <typename Fn>
   void for_each_chunk(IndexType first, IndexType last, Fn &&fn) {
     assert(first <= last && last <= size());
@@ -1303,7 +1380,10 @@ public:
     }
   }
 
-  // 按叶子分块遍历半开区间 [first, last)（只读 span），复杂度 O(log N + K)
+  /// 按序为区间内的连续切片调用 `fn(std::span<const T>)`。
+  /// 要求 `first <= last <= size()`。空区间调用零次，回调期间禁止结构修改。
+  /// 复杂度同可变区间重载。
+  /// 例如 `view.for_each_chunk(0, 2, consume);` 将前两个元素分块交给 `consume`。
   template <typename Fn>
   void for_each_chunk(IndexType first, IndexType last, Fn &&fn) const {
     assert(first <= last && last <= size());
@@ -1323,7 +1403,10 @@ public:
     }
   }
 
-  // 区间读：将 [first, first + out.size()) 拷贝至调用方缓冲区 out，复杂度 O(log N + K)
+  /// 依原序复制从 `first` 起的 `out.size()` 个元素到调用方提供的缓冲区。
+  /// 要求 `first <= size()` 且 `out.size() <= size() - first`。缓冲区与容器存储须不重叠。
+  /// 例如 `int out[2]; xs.read_range(1, std::span{out});` 读取下标 1 和 2 的元素。
+  /// 空缓冲区允许 `first == size()`。复制 K 个元素需要 O(log N + K)。
   void read_range(IndexType first, std::span<T> out) const {
     assert(out.size() <= static_cast<std::size_t>(size() - first));
     if (out.empty()) {
@@ -1338,7 +1421,9 @@ public:
         });
   }
 
-  // 区间读：以 std::vector<T> 返回半开区间 [first, last) 的元素副本，复杂度 O(log N + K)
+  /// 将半开区间复制到独立的 `std::vector<T>`，要求 `first <= last <= size()`。
+  /// 例如 `auto saved = xs.read_range(1, 3);` 复制下标 1、2 处的元素。
+  /// 空区间返回空向量。复制 K 个元素需要 O(log N + K)。
   std::vector<T> read_range(IndexType first, IndexType last) const {
     assert(first <= last && last <= size());
     std::vector<T> result(static_cast<std::size_t>(last - first));
@@ -1346,7 +1431,10 @@ public:
     return result;
   }
 
-  // 区间写：将 values 连续覆盖写入 [first, first + values.size())，不改变树结构，复杂度 O(log N + K)
+  /// 用 `values` 依次覆盖从 `first` 起的同等数量元素，保留长度和现有迭代器。
+  /// 要求 `first <= size()` 且 `values.size() <= size() - first`，输入与容器存储须不重叠。
+  /// 例如 `const int patch[]{7, 8}; xs.write_range(1, std::span{patch});`。
+  /// 空输入允许 `first == size()`。复制 K 个元素需要 O(log N + K)。
   void write_range(IndexType first, std::span<const T> values) {
     assert(values.size() <= static_cast<std::size_t>(size() - first));
     if (values.empty()) {
@@ -1361,12 +1449,15 @@ public:
         });
   }
 
-  // 区间写：支持初始化列表重载
+  /// 使用花括号提供覆盖值，例如 `xs.write_range(1, {7, 8});`。
+  /// 示例更新下标 1、2 处的元素，要求至少有三个元素。保留序列长度和现有迭代器。
+  /// 前置条件和复杂度同 span 重载。
   void write_range(IndexType first, std::initializer_list<T> values) {
     write_range(first, std::span<const T>{values.begin(), values.size()});
   }
 
-  // 返回当前序列中的元素总数
+  /// 返回当前元素数，类型为 `index_type`。固定内部扇出时复杂度为 O(1)。
+  /// 可用 `xs.size()` 指定尾部插入位置，或作为半开区间的排除端点。
   IndexType size() const {
     if (height == 0) {
       return leaf_pool[root].size;
@@ -1374,13 +1465,16 @@ public:
     return get_internal_weight(root);
   }
 
-  // 判断序列是否为空
+  /// 元素数为零时返回 `true`，复杂度同 `size()`。
+  /// 例如 `if (!xs.empty()) { use(xs[0]); }` 先检查再访问首元素。
   bool empty() const { return size() == 0; }
 
-  // 返回当前树高（不含叶子层；0 表示仅存在单个根叶子节点）
+  /// 返回根到叶子的边数，O(1)。空序列和根即叶子的序列均返回 0。
+  /// 可在批量构建或更新后调用 `xs.tree_height()` 检查树的层数。
   std::size_t tree_height() const noexcept { return height; }
 
-  // 清空整个序列，重置对象池与树高为 0
+  /// 移除全部元素并将树高重置为 0。所有已有迭代器、元素引用及视图失效。
+  /// 例如 `xs.clear(); xs.insert(0, {1, 2});` 可从空序列重新开始。
   void clear() {
 #ifndef NDEBUG
     ++generation;
@@ -1393,7 +1487,10 @@ public:
     last_leaf = root;
   }
 
-  // O(N) 自底向上满载构建（100% 叶子与内部节点填充率，最大化 L3 缓存效率与顺序构建速度）
+  /// 按 `values` 的原始顺序复制元素，自底向上构建新树并替换整个序列。
+  /// 输入应来自独立缓冲区。空输入清空序列，原迭代器、元素引用及视图均失效。
+  /// 例如 `const int data[]{3, 1, 2}; xs.bulk_load(std::span{data});`
+  /// 得到 `{3, 1, 2}`。固定扇出时，构建 N 个元素需要 O(N)，另需释放旧树。
   void bulk_load(std::span<const T> values) {
 #ifndef NDEBUG
     ++generation;
@@ -1467,7 +1564,9 @@ public:
     root = curr_ids[0];
   }
 
-  // 删除下标 position（0 <= position < size()）处的单个元素，并在欠载时触发合并/借位与根坍缩
+  /// 移除下标 `position` 的元素，要求 `position < size()`。
+  /// 后续元素下标减 1，其相对顺序保留。原迭代器、元素引用及视图失效。
+  /// 例如 `xs.erase(0);` 删除非空序列的首元素。固定扇出时复杂度为 O(log N)。
   void erase(IndexType position) {
     assert(position < size());
 #ifndef NDEBUG
@@ -1482,8 +1581,10 @@ public:
     }
   }
 
-  // 删除半开区间 [first, last)（0 <= first <= last <= size()）内的所有元素
-  // 整棵被覆盖的中间子树直接裁剪回收，复杂度 O(log N + LeafFanout + K / LeafFanout)
+  /// 移除半开区间 `[first, last)`，要求 `first <= last <= size()`。
+  /// 例如 `xs.erase(1, 3);` 删除下标 1、2 处的元素，后续元素向前补齐。
+  /// 空区间无需修改容器。非空删除使原迭代器、元素引用及视图失效。
+  /// 完整覆盖的子树可整棵回收，边界子树按需重平衡。
   void erase(IndexType first, IndexType last) {
     assert(first <= last && last <= size());
     if (first == last) {
@@ -1510,14 +1611,19 @@ public:
     }
   }
 
-  // 从下标 position 起连续删除 count 个元素（等价于 erase(position, position + count)）
+  /// 从 `position` 起删除 `count` 个元素，等价于 `erase(position, position + count)`。
+  /// 要求 `position <= size()` 且 `count <= size() - position`。
+  /// 例如 `xs.erase_count(1, 2);` 删除下标 1、2 处的元素。
+  /// 删除零个元素无需修改容器，非空删除使原迭代器、元素引用及视图失效。
   void erase_count(IndexType position, IndexType count) {
     assert(position <= size() && count <= size() - position);
     erase(position, static_cast<IndexType>(position + count));
   }
 
-  // 在下标 position（0 <= position <=
-  // size()）处插入元素；若根节点分裂则新建根并增加树高
+  /// 按值接收 `object` 并在下标 `position` 处插入，要求 `position <= size()`。
+  /// 例如 `xs.insert(42, 0);` 插入到开头，`xs.insert(42, xs.size());` 追加到尾部。
+  /// 插入点原有元素及其后续元素下标加 1。原迭代器、元素引用及视图失效。
+  /// 固定扇出时复杂度为 O(log N)。
   void insert(T object, IndexType position) {
     assert(position <= size());
 #ifndef NDEBUG
@@ -1542,8 +1648,10 @@ public:
     }
   }
 
-  // 区间插入：在下标 position（0 <= position <= size()）处批量插入 values
-  // 叶子与内部节点均分分裂并自底向上建层，复杂度 O(log N + LeafFanout + K)
+  /// 将 `values` 按原序复制到下标 `position`，其后的原有元素随之右移。
+  /// 要求 `position <= size()`，输入须来自独立缓冲区。传入 `size()` 可追加整段。
+  /// 例如 `const int data[]{7, 8}; xs.insert(0, std::span{data});`。
+  /// 空输入无需修改容器，非空插入使原迭代器、元素引用及视图失效。
   void insert(IndexType position, std::span<const T> values) {
     assert(position <= size());
     if (values.empty()) {
@@ -1595,12 +1703,15 @@ public:
     }
   }
 
-  // 区间插入：支持初始化列表重载
+  /// 使用花括号提供一组插入值。例如 `xs.insert(1, {7, 8});`
+  /// 将 7、8 插入到下标 1。原序列仅有一个元素时，这次调用将追加到尾部。
+  /// 位置前置条件、空输入行为和失效规则同 span 重载。
   void insert(IndexType position, std::initializer_list<T> values) {
     insert(position, std::span<const T>{values.begin(), values.size()});
   }
 
-  // 按位置下标 O(log N) 随机访问元素（可变引用）
+  /// 返回下标 `position` 处的可变引用，要求 `position < size()`。
+  /// 例如 `xs[0] = 42;` 修改非空序列的首元素。固定扇出时访问为 O(log N)。
   T &operator[](IndexType position) {
     assert(position < size());
     IndexType node_id = root;
@@ -1613,7 +1724,9 @@ public:
     return leaf_pool[node_id].elements[position];
   }
 
-  // 按位置下标 O(log N) 随机访问元素（只读引用）
+  /// 返回下标 `position` 处的只读引用，要求 `position < size()`。
+  /// 例如 `const auto& view = xs; const int& first = view[0];`。
+  /// 固定扇出时访问为 O(log N)，引用遵循容器的结构修改失效规则。
   const T &operator[](IndexType position) const {
     assert(position < size());
     IndexType node_id = root;

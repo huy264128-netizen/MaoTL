@@ -1,5 +1,6 @@
 #pragma once
 // Fenix B+ Tree (Fenwick-Indexed B+ Tree): 一种基于计数 B+ 树与 0-based 无分支树状数组的线性序列容器
+#include "MaoTL/core/element_operations.hpp"
 #include "MaoTL/core/object_pool.hpp"
 #include "MaoTL/seq_container/bplus_tree/nodes.hpp"
 #include "MaoTL/seq_container/fenwick_tree/func.hpp"
@@ -67,67 +68,6 @@ private:
                     IndexType>;
   using leaf_node_t = leaf_node<T, LeafFanout, IndexType>;
 
-  // 把 `arr[from, from + count)` 右移 `dist` 个槽位，为插入腾出空间。
-  // 源和目标范围可重叠，均须落在已构造的数组内。移动后由调用方填入腾出的槽位。
-  static void shift_elements_right(T *arr, std::size_t from, std::size_t count,
-                                   std::size_t dist) {
-    if (count == 0) {
-      return;
-    }
-    if constexpr (std::is_trivially_copyable_v<T>) {
-      std::memmove(arr + from + dist, arr + from, count * sizeof(T));
-    } else {
-      for (std::size_t i :
-           std::views::iota(from, from + count) | std::views::reverse) {
-        arr[i + dist] = std::move(arr[i]);
-      }
-    }
-  }
-
-  // 把 `arr[from, from + count)` 左移 `dist` 个槽位，用于填补删除留下的空位。
-  // 要求 `dist <= from` 且两个范围在已构造的数组内。由调用方调整有效长度和清理尾部。
-  static void shift_elements_left(T *arr, std::size_t from, std::size_t count,
-                                  std::size_t dist) {
-    if (count == 0) {
-      return;
-    }
-    if constexpr (std::is_trivially_copyable_v<T>) {
-      std::memmove(arr + from - dist, arr + from, count * sizeof(T));
-    } else {
-      for (std::size_t i : std::views::iota(from, from + count)) {
-        arr[i - dist] = std::move(arr[i]);
-      }
-    }
-  }
-
-  // 将 `src` 的前 `count` 个元素转移到 `dst`。两个范围须互不重叠。
-  // 要求目标槽位已构造。调用方负责更新节点长度及处理移动后的源槽位。
-  static void move_elements(T *dst, T *src, std::size_t count) {
-    if (count == 0) {
-      return;
-    }
-    if constexpr (std::is_trivially_copyable_v<T>) {
-      std::memcpy(dst, src, count * sizeof(T));
-    } else {
-      for (std::size_t i : std::views::iota(std::size_t{0}, count)) {
-        dst[i] = std::move(src[i]);
-      }
-    }
-  }
-
-  // 将 `src` 的前 `count` 个元素复制到 `dst`。两个范围须互不重叠。
-  // 目标槽位须已构造。`count == 0` 时直接返回。
-  static void copy_elements(T *dst, const T *src, std::size_t count) {
-    if (count == 0) {
-      return;
-    }
-    if constexpr (std::is_trivially_copyable_v<T>) {
-      std::memcpy(dst, src, count * sizeof(T));
-    } else {
-      std::copy_n(src, count, dst);
-    }
-  }
-
   // 将全局下标 `position` 映射为 `{leaf_id, offset}`，要求 `position < size()`。
   // 用于在叶子级操作时只做一次树查找。固定扇出时复杂度为 O(log N)。
   std::pair<IndexType, IndexType> locate_leaf(IndexType position) const {
@@ -154,9 +94,9 @@ private:
       const std::size_t total = old_sz + k;
       if (total <= LeafFanout) {
         auto &leaf = leaf_pool[node_id];
-        shift_elements_right(leaf.elements.data(), position, old_sz - position,
-                             k);
-        copy_elements(leaf.elements.data() + position, values.data(), k);
+        maotl::shift_elements_right(leaf.elements.data(), position,
+                                    old_sz - position, k);
+        maotl::copy_elements(leaf.elements.data() + position, values.data(), k);
         leaf.size = static_cast<IndexType>(total);
         return {};
       }
@@ -166,9 +106,9 @@ private:
       const std::size_t suffix_len = old_sz - position;
       std::vector<T> suffix(suffix_len);
       if (suffix_len > 0) {
-        move_elements(suffix.data(),
-                      leaf_pool[node_id].elements.data() + position,
-                      suffix_len);
+        maotl::move_elements(suffix.data(),
+                             leaf_pool[node_id].elements.data() + position,
+                             suffix_len);
       }
 
       const IndexType old_next = leaf_pool[node_id].next;
@@ -205,8 +145,9 @@ private:
       if (position > first_target) {
         const std::size_t ov = position - first_target;
         prefix_overflow.resize(ov);
-        move_elements(prefix_overflow.data(),
-                      leaf_pool[node_id].elements.data() + first_target, ov);
+        maotl::move_elements(prefix_overflow.data(),
+                             leaf_pool[node_id].elements.data() + first_target,
+                             ov);
       }
 
       auto fill_leaf = [&](IndexType lid, std::size_t target,
@@ -216,23 +157,23 @@ private:
         if (pref_ov_idx < prefix_overflow.size() && dst_off < target) {
           const std::size_t take =
               std::min(target - dst_off, prefix_overflow.size() - pref_ov_idx);
-          move_elements(leaf.elements.data() + dst_off,
-                        prefix_overflow.data() + pref_ov_idx, take);
+          maotl::move_elements(leaf.elements.data() + dst_off,
+                               prefix_overflow.data() + pref_ov_idx, take);
           pref_ov_idx += take;
           dst_off += take;
         }
         if (val_idx < k && dst_off < target) {
           const std::size_t take = std::min(target - dst_off, k - val_idx);
-          copy_elements(leaf.elements.data() + dst_off, values.data() + val_idx,
-                        take);
+          maotl::copy_elements(leaf.elements.data() + dst_off,
+                               values.data() + val_idx, take);
           val_idx += take;
           dst_off += take;
         }
         if (suf_idx < suffix_len && dst_off < target) {
           const std::size_t take =
               std::min(target - dst_off, suffix_len - suf_idx);
-          move_elements(leaf.elements.data() + dst_off, suffix.data() + suf_idx,
-                        take);
+          maotl::move_elements(leaf.elements.data() + dst_off,
+                               suffix.data() + suf_idx, take);
           suf_idx += take;
           dst_off += take;
         }
@@ -523,20 +464,20 @@ private:
         constexpr IndexType old_size = static_cast<IndexType>(LeafFanout / 2);
         constexpr IndexType new_size =
             static_cast<IndexType>(LeafFanout - old_size);
-        move_elements(right.elements.data(), left.elements.data() + old_size,
-                      new_size);
+        maotl::move_elements(right.elements.data(),
+                             left.elements.data() + old_size, new_size);
         left.size = old_size;
         right.size = new_size;
 
         if (position <= old_size) {
-          shift_elements_right(left.elements.data(), position,
-                               left.size - position, 1);
+          maotl::shift_elements_right(left.elements.data(), position,
+                                      left.size - position, 1);
           left.elements[position] = std::move(object);
           left.size++;
         } else {
           IndexType local_pos = static_cast<IndexType>(position - old_size);
-          shift_elements_right(right.elements.data(), local_pos,
-                               right.size - local_pos, 1);
+          maotl::shift_elements_right(right.elements.data(), local_pos,
+                                      right.size - local_pos, 1);
           right.elements[local_pos] = std::move(object);
           right.size++;
         }
@@ -544,8 +485,8 @@ private:
       }
 
       auto &leaf = leaf_pool[node_id];
-      shift_elements_right(leaf.elements.data(), position, leaf.size - position,
-                           1);
+      maotl::shift_elements_right(leaf.elements.data(), position,
+                                  leaf.size - position, 1);
       leaf.elements[position] = std::move(object);
       leaf.size++;
       return null_id;
@@ -589,8 +530,8 @@ private:
   void merge_leaf_nodes(IndexType left_id, IndexType right_id) {
     auto &left = leaf_pool[left_id];
     auto &right = leaf_pool[right_id];
-    move_elements(left.elements.data() + left.size, right.elements.data(),
-                  right.size);
+    maotl::move_elements(left.elements.data() + left.size,
+                         right.elements.data(), right.size);
     left.size = static_cast<IndexType>(left.size + right.size);
 
     IndexType next_id = right.next;
@@ -612,10 +553,11 @@ private:
         static_cast<IndexType>((left.size - right.size) / 2);
     assert(move_count > 0);
 
-    shift_elements_right(right.elements.data(), 0, right.size, move_count);
+    maotl::shift_elements_right(right.elements.data(), 0, right.size,
+                                move_count);
     const std::size_t src_begin = left.size - move_count;
-    move_elements(right.elements.data(), left.elements.data() + src_begin,
-                  move_count);
+    maotl::move_elements(right.elements.data(),
+                         left.elements.data() + src_begin, move_count);
     if constexpr (!std::is_trivially_destructible_v<T>) {
       for (std::size_t i :
            std::views::iota(src_begin, static_cast<std::size_t>(left.size))) {
@@ -635,10 +577,11 @@ private:
         static_cast<IndexType>((right.size - left.size) / 2);
     assert(move_count > 0);
 
-    move_elements(left.elements.data() + left.size, right.elements.data(),
-                  move_count);
+    maotl::move_elements(left.elements.data() + left.size,
+                         right.elements.data(), move_count);
     const std::size_t remain = right.size - move_count;
-    shift_elements_left(right.elements.data(), move_count, remain, move_count);
+    maotl::shift_elements_left(right.elements.data(), move_count, remain,
+                               move_count);
     if constexpr (!std::is_trivially_destructible_v<T>) {
       for (std::size_t i :
            std::views::iota(remain, static_cast<std::size_t>(right.size))) {
@@ -872,9 +815,9 @@ private:
       return false;
     } else {
       auto &leaf = leaf_pool[node_id];
-      shift_elements_left(leaf.elements.data(),
-                          static_cast<std::size_t>(position) + 1,
-                          leaf.size - position - 1, 1);
+      maotl::shift_elements_left(leaf.elements.data(),
+                                 static_cast<std::size_t>(position) + 1,
+                                 leaf.size - position - 1, 1);
       leaf.size--;
       if constexpr (!std::is_trivially_destructible_v<T>) {
         leaf.elements[leaf.size] = T{};
@@ -968,8 +911,8 @@ private:
     if (h == 0) {
       auto &leaf = leaf_pool[node_id];
       const IndexType removed = static_cast<IndexType>(last - first);
-      shift_elements_left(leaf.elements.data(), last, leaf.size - last,
-                          removed);
+      maotl::shift_elements_left(leaf.elements.data(), last, leaf.size - last,
+                                 removed);
       const IndexType old_size = leaf.size;
       leaf.size = static_cast<IndexType>(leaf.size - removed);
       if constexpr (!std::is_trivially_destructible_v<T>) {
@@ -1416,7 +1359,8 @@ public:
     for_each_chunk(
         first, static_cast<IndexType>(first + out.size()),
         [&](std::span<const T> chunk) {
-          copy_elements(out.data() + dst_off, chunk.data(), chunk.size());
+          maotl::copy_elements(out.data() + dst_off, chunk.data(),
+                               chunk.size());
           dst_off += chunk.size();
         });
   }
@@ -1444,7 +1388,8 @@ public:
     for_each_chunk(
         first, static_cast<IndexType>(first + values.size()),
         [&](std::span<T> chunk) {
-          copy_elements(chunk.data(), values.data() + src_off, chunk.size());
+          maotl::copy_elements(chunk.data(), values.data() + src_off,
+                               chunk.size());
           src_off += chunk.size();
         });
   }
@@ -1517,7 +1462,7 @@ public:
       const std::size_t chunk = std::min<std::size_t>(LeafFanout, n - offset);
       IndexType lid = leaf_pool.allocate(leaf_node_t{});
       auto &leaf = leaf_pool[lid];
-      copy_elements(leaf.elements.data(), values.data() + offset, chunk);
+      maotl::copy_elements(leaf.elements.data(), values.data() + offset, chunk);
       leaf.size = static_cast<IndexType>(chunk);
       leaf.prev = prev_leaf;
       leaf.next = null_id;

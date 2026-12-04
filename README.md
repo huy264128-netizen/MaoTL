@@ -61,50 +61,24 @@ int main() {
 
 ### 2. `fenwick`：0-indexed 树状数组（Fenwick Tree）
 
-命名空间：`maotl::fenwick`，全部函数与容器方法均支持 `constexpr`。
+`maotl::fenwick` 支持单点更新、前缀和查询和按前缀和查找，接口均支持 `constexpr`。
 
-#### 底层原地算法（`MaoTL/seq_container/fenwick_tree/func.hpp`）
+包含 `MaoTL/seq_container/fenwick_tree/fenwick_tree.hpp` 后，可用 `maotl::fenwick::fenwick_tree<int, 4> tree{};` 创建全零的树，或用 `maotl::fenwick::fenwick_tree<int, 4> tree{std::span<const int, 4>{raw}};` 从含四个元素的数组 `raw` 建树。
 
-基于 `std::span<T, N>` 原地操作。`encode` / `decode` 对小尺寸静态 `span` 使用 `template for` 编译期展开，对大尺寸或动态 `span` 自动分块处理（可通过宏 `MAOTL_FENWICK_MAX_UNROLL_SIZE` 与 `MAOTL_FENWICK_ENCODE_BLOCK_SIZE` 调整，默认 `128` / `32`）；`lower_bound` / `upper_bound` 对静态 `span` 同样进行编译期展开。
+已有可写的 `std::span` 时，可包含 `MaoTL/seq_container/fenwick_tree/func.hpp`，先调用 `maotl::fenwick::encode(data)` 原地建树，再用下表的自由函数操作。用完后调用 `maotl::fenwick::decode(data)` 原地还原成逐项存储的数组，保留期间的更新。表中自由函数均在 `maotl::fenwick` 下。
 
-- `encode(data)` / `decode(data)`：原地构建 / 还原树状数组
-- `add(data, value, position)`：单点加
-- `query(data, position)`：查询闭区间前缀和 `[0, position]`
-- `get(data, position)`：获取单点原始值
-- `set(data, value, position)`：单点赋值
-- `lower_bound(data, value)`：树上倍增二分，返回前缀和 `>= value` 的最小下标（要求元素非负；不存在时返回 `data.size()`）
-- `upper_bound(data, value)`：树上倍增二分，返回前缀和 `> value` 的最小下标（要求元素非负；不存在时返回 `data.size()`）
-- `next_node(x)` / `last_node(x)`：0-indexed 节点跳转工具
+| 容器方法 | 自由函数 | 用途 |
+| --- | --- | --- |
+| `tree.add(value, i)` | `add(data, value, i)` | 给下标 `i` 的元素加上 `value` |
+| `tree.set(value, i)` | `set(data, value, i)` | 将下标 `i` 的元素设为 `value` |
+| `tree.get(i)` | `get(data, i)` | 读取下标 `i` 的元素值 |
+| `tree.query(i)` | `query(data, i)` | 求闭区间 `[0, i]` 的和 |
+| `tree.lower_bound(value)` | `lower_bound(data, value)` | 找到前缀和首次 `>= value` 的下标 |
+| `tree.upper_bound(value)` | `upper_bound(data, value)` | 找到前缀和首次 `> value` 的下标 |
 
-#### 定长容器（`MaoTL/seq_container/fenwick_tree/fenwick_tree.hpp`）
+两种查找均要求元素非负，找不到时返回序列长度。`lower_bound_with_prefix(data, value)` 和 `upper_bound_with_prefix(data, value)` 还会返回匹配下标之前的元素之和，可用 `auto [index, prefix_sum] = maotl::fenwick::lower_bound_with_prefix(data, value);` 读取结果。找不到时，`prefix_sum` 是整个序列的和。
 
-- `maotl::fenwick::fenwick_tree<T, N>`：继承自 `std::array<T, N>` 的定长树状数组容器，支持默认零初始化或从 `std::span<const T, N>` 构造并自动建树，封装了 `get`、`set`、`query`、`add`、`lower_bound`、`upper_bound` 成员函数。
-
-```cpp
-#include "MaoTL/seq_container/fenwick_tree/fenwick_tree.hpp"
-#include <array>
-#include <cassert>
-#include <span>
-
-int main() {
-  // 1. 使用定长容器 fenwick_tree<T, N>
-  std::array<int, 5> raw{1, 2, 3, 4, 5};
-  maotl::fenwick::fenwick_tree<int, 5> ft{std::span<const int, 5>{raw}};
-
-  assert(ft.query(3) == 10);       // 1 + 2 + 3 + 4
-  assert(ft.lower_bound(6) == 2);  // 前缀和 [1, 3, 6, 10, 15] 中首个 >= 6 的下标
-  assert(ft.upper_bound(6) == 3);  // 首个 > 6 的下标
-
-  ft.add(10, 2);                   // raw[2] += 10
-  assert(ft.get(2) == 13);
-  ft.set(0, 0);                    // raw[0] = 0
-
-  // 2. 也可直接对任意 std::span 原地操作（encode / decode）
-  std::span<int, 5> sp{raw};
-  maotl::fenwick::encode(sp);
-  maotl::fenwick::decode(sp);
-}
-```
+处理树状数组节点时，`next_node(i)` 返回向上更新时的下一个节点，`last_node(i)` 返回向前累加时的下一个节点。两者的下标类型为无符号整数。
 
 基准测试见 `benchmarks/fenwick_bench.cpp`。
 
@@ -123,7 +97,33 @@ int main() {
 
 实现细节见[技术报告](docs/Fenix_BPlus_Tree_Technical_Report.md)。
 
-## 这个项目是怎么来的&&为什么叫这个名字
-我是一个VibeCoding爱好者,但是我其实不大看得懂也没有多少精力看AI代码,一方面是AI代码很长,我只能粗略Review, 另一方面是我懒得看.但是VibeCoding 有一个巨大的缺陷,就是要钱,我Token烧完等限额的时间想要找点事情做. 然后你以为我接下来会说"于是就有了这个项目吗?" 不,是有了另一个项目的想法,但是需要奇奇怪怪的数据结构,我想,既然我都做出来这些数据结构了,不如单独拆分一份出来作为独立的模板库,于是就有了这个项目.
+### 5. 排序算法
 
-至于为什么叫这个名字,我一向在起名方面有些困难,我想模仿国内的一些二次元爱好者用喜欢的角色给自己的软件起名,但我想不出最喜欢的角色是哪个. 我想了想今年看的两部动画,一个是MAO,一个是药屋少女的呢喃,主角都叫mao,然后这个库就叫这个了.
+两个函数都接受可写的 `std::span`，支持 `constexpr` 和自定义比较器，默认升序，并保留等价元素的原有顺序。
+
+- `maotl::insertion_sort(data)` 定义于 `MaoTL/algorithm/insert_sort.hpp`，使用原地插入排序，适合短序列或基本有序的数据。
+- `maotl::stable_sort(data)` 定义于 `MaoTL/algorithm/stable_sort.hpp`，先做分块插入排序，再用辅助缓冲区逐轮归并，适合较大的序列。
+
+将数组或 `std::vector` 包成 `std::span` 后传入。两个函数都返回 `void`，排序结果写回原序列。第二个参数可省略，也可以传入比较器，比较器返回 `true` 表示第一个元素应排在第二个之前。
+
+```cpp
+#include "MaoTL/algorithm/insert_sort.hpp"
+#include "MaoTL/algorithm/stable_sort.hpp"
+#include <functional>
+#include <span>
+#include <vector>
+
+int main() {
+  int small[]{3, 1, 2};
+  maotl::insertion_sort(std::span{small});              // 1, 2, 3
+
+  std::vector<int> values{4, 1, 4, 2};
+  maotl::stable_sort(std::span{values}, std::greater<>{}); // 4, 4, 2, 1
+}
+```
+
+## 这个项目是怎么来的&&为什么叫这个名字
+
+我是一个VibeCoding爱好者,但是我其实不大看得懂也没有多少精力看AI代码,一方面是AI代码很长,我只能粗略Review, 另一方面是我懒得看.但是VibeCoding 有一个巨大的缺陷,就是要钱,我Token烧完等限额的时间想要找点事情做. 然后你以为我接下来会说"于是就有了这个项目吗?" 不,是有了另一个项目的想法,但是需要奇奇怪怪的数据结构,我想,既然我都做出来这些数据结构了,不如单独拆分一份出来作为独立的模板库,于是就有了这个项目.当然这个项目依旧使用了大量的vibeCoding,不过显而易见的是这个项目的代码更短更可读,一方面也很节约token,另一方面也提高了我人为review的可能性
+
+至于为什么叫这个名字,我一向在起名方面有些困难,我想模仿国内的一些二次元爱好者用喜欢的角色给自己的软件起名,但我想不出最喜欢的角色是哪个. 我想了想今年看的很开心的两个动画主角名字都带Mao,有兴趣的可以猜猜看

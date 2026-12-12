@@ -1,0 +1,132 @@
+#pragma once
+#include "MaoTL/cmd_channel/cmd_info_array.hpp"
+#include "MaoTL/cmd_channel/execcmd.hpp"
+#include <algorithm>
+#include <concepts>
+#include <cstddef>
+#include <limits>
+#include <memory>
+#include <meta>
+#include <mutex>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace maotl {
+  // In-process channel with one sender and one receiver. Use the same complete
+  // command namespace in every translation unit. Both ends must finish before
+  // the channel is destroyed.
+  template <std::meta::info ns, typename... Args> class cmd_channel {
+    using cmd_payload = std::unique_ptr<void, void (*)(void *) noexcept>;
+
+  public:
+    struct cmd_struct {
+      std::size_t id;
+      cmd_payload content;
+    };
+
+  private:
+    static constexpr auto execcmds = detail::get_execcmd_array<ns, Args...>();
+
+    std::vector<cmd_struct> *circle_queue = nullptr;
+    std::vector<cmd_struct> receiver_buffer;
+    std::size_t receiver_pos = 0;
+
+    // head 是下一次读取位置，tail 是下一次写入位置。
+    std::size_t head = 0, tail = 0;
+    std::size_t total_size = 0; // 队列总槽位数
+    std::size_t queue_size = 0; // 已占用槽位数
+    std::mutex queue_mutex;
+
+    // The sender holds queue_mutex while replacing the ring and its indices.
+    void expand_queue() {
+      constexpr auto max_slots =
+          std::numeric_limits<std::size_t>::max() / sizeof(*circle_queue);
+      if (total_size > max_slots / 2) {
+        throw std::length_error("cmd_channel queue capacity overflow");
+      }
+
+      const auto new_size = total_size == 0 ? 1 : total_size * 2;
+      auto *expanded = new std::vector<cmd_struct>[new_size];
+      if (queue_size != 0) {
+        const auto first_count = std::min(queue_size, total_size - head);
+        std::move(circle_queue + head, circle_queue + head + first_count,
+                  expanded);
+        std::move(circle_queue, circle_queue + (queue_size - first_count),
+                  expanded + first_count);
+      }
+
+      delete[] circle_queue;
+      circle_queue = expanded;
+      total_size = new_size;
+      head = 0;
+      tail = queue_size;
+    }
+
+  public:
+    // Staging buffer owned and accessed by the sender.
+    std::vector<cmd_struct> sender_buffer;
+
+    cmd_channel() = default;
+    cmd_channel(const cmd_channel &) = delete;
+    cmd_channel &operator=(const cmd_channel &) = delete;
+    ~cmd_channel() { delete[] circle_queue; }
+
+    template <typename T>
+      requires detail::is_command<std::remove_cvref_t<T>, Args...> &&
+               std::constructible_from<std::remove_cvref_t<T>, T>
+    [[nodiscard]] static cmd_struct make_cmd_struct(T &&cmd) {
+      using Command = std::remove_cvref_t<T>;
+      return {detail::cmdid<ns, Command>,
+              cmd_payload(new Command(std::forward<T>(cmd)),
+                          [](void *ptr) noexcept {
+                            delete static_cast<Command *>(ptr);
+                          })};
+    }
+
+    template <typename T>
+      requires detail::is_command<std::remove_cvref_t<T>, Args...> &&
+               std::constructible_from<std::remove_cvref_t<T>, T>
+    void addto_buffer(T &&cmd) {
+      sender_buffer.push_back(make_cmd_struct(std::forward<T>(cmd)));
+    }
+
+    // Called by the sender, along with addto_buffer.
+    void send_buffer() {
+      if (sender_buffer.empty()) {
+        return;
+      }
+      std::lock_guard lock(queue_mutex);
+      if (queue_size == total_size) {
+        expand_queue();
+      }
+      sender_buffer.swap(circle_queue[tail]);
+      tail = (tail + 1) % total_size;
+      ++queue_size;
+    }
+
+    // Called by the receiver without re-entry. Each command gets the receiver's
+    // context as lvalues. If a command throws, the next call resumes with the
+    // following command.
+    void recieve_all(Args... args) {
+      while (true) {
+        if (receiver_pos == receiver_buffer.size()) {
+          std::lock_guard lock(queue_mutex);
+          if (queue_size == 0) {
+            return;
+          }
+          receiver_buffer = std::move(circle_queue[head]);
+          circle_queue[head].clear();
+          receiver_pos = 0;
+          head = (head + 1) % total_size;
+          --queue_size;
+        }
+        while (receiver_pos < receiver_buffer.size()) {
+          auto cmd = std::move(receiver_buffer[receiver_pos++]);
+          execcmds[cmd.id](cmd.content.get(), args...);
+        }
+      }
+    }
+  };
+} // namespace maotl

@@ -1,7 +1,13 @@
 # MaoTL
-## 这是什么
-基本上是一个我个人做着玩的基本上是模板库的东西,计划以C++26为主要支持目标,同时接口设计基本上以兼容STL为方向,当然起名风格不会对齐,大致包含的内容是一些STL没有实现但是实际应用比较有价值的算法/数据结构,还有一些其他的奇奇怪怪小功能,还有一些我自己一拍脑门想出来的一些有意思的主意,总之大约什么都有的样子
 
+MaoTL 是一个面向 C++26 的模板库，公开接口位于 `maotl` 命名空间。
+
+- `maotl::list` 和 `maotl::index_list` 提供支持按下标访问和区间插删的分块序列。
+- `maotl::fenwick::fenwick_tree` 提供树状数组。已有 `std::span` 时，可直接使用 `maotl::fenwick` 下的 `encode`、`decode`、`add` 和 `query` 等函数。
+- `maotl::insertion_sort` 和 `maotl::stable_sort` 对 `std::span` 原地排序。`maotl::lower_bound` 和 `maotl::upper_bound` 返回查找结果的下标。
+- `maotl::packer` 和 `maotl::unpacker` 负责二进制打包和解包。`maotl::packable` 用于自定义打包格式。
+- `maotl::cmd_channel` 在一个发送线程和一个接收线程之间批量交接命令。发送端使用 `addto_buffer()` 和 `send_buffer()`，也可用 `make_cmd_struct()` 向公开的 `sender_buffer` 添加记录。接收端调用 `recieve_all()`。
+- `maotl::class_wrapper` 提供基于反射的类包装，`maotl::thread_lock_wrapper` 为包装后的方法调用加锁。
 
 ## 一些项目内的约定
 
@@ -82,27 +88,24 @@ int main() {
 
 基准测试见 `benchmarks/fenwick_bench.cpp`。
 
-### 3. `core`：基础位运算工具
-
-头文件：`MaoTL/core/lowbit.hpp`
-
-- `maotl::lowbit(x)`：返回无符号整数最低位 `1` 对应的值（`constexpr`）。
-
-
-### 4. `maotl::list` 动态序列
+### 3. `maotl::list` 动态序列
 
 头文件为 `MaoTL/seq_container/list.hpp`。
 
-`maotl::list<T>` 是我们已知最快的动态序列。
+`maotl::list<T>` 是支持按下标访问和中间插删的分块动态序列。
 
 实现细节见[技术报告](docs/Fenix_BPlus_Tree_Technical_Report.md)。
 
-### 5. 排序算法
+### 4. 排序算法
 
 两个函数都接受可写的 `std::span`，支持 `constexpr` 和自定义比较器，默认升序，并保留等价元素的原有顺序。
 
 - `maotl::insertion_sort(data)` 定义于 `MaoTL/algorithm/insert_sort.hpp`，使用原地插入排序，适合短序列或基本有序的数据。
 - `maotl::stable_sort(data)` 定义于 `MaoTL/algorithm/stable_sort.hpp`，先做分块插入排序，再用辅助缓冲区逐轮归并，适合较大的序列。
+
+`maotl::stable_sort<false>(data)` 在逐元素归并时使用普通分支。省略模板参数或显式传入 `true` 时，使用便于编译器生成条件移动指令的实现。两种模式都支持整段搬运快路径。
+
+`MAOTL_STABLE_SORT_MERGE_UNROLL_SIZE` 控制归并内循环的分块展开宽度，默认值为 `16`，设为 `0` 可关闭分块展开。
 
 将数组或 `std::vector` 包成 `std::span` 后传入。两个函数都返回 `void`，排序结果写回原序列。第二个参数可省略，也可以传入比较器，比较器返回 `true` 表示第一个元素应排在第二个之前。
 
@@ -119,6 +122,46 @@ int main() {
 
   std::vector<int> values{4, 1, 4, 2};
   maotl::stable_sort(std::span{values}, std::greater<>{}); // 4, 4, 2, 1
+}
+```
+
+### 5. 二分查找
+
+`MaoTL/algorithm/bound.hpp` 提供 `maotl::lower_bound(data, value)` 和 `maotl::upper_bound(data, value)`。两者接受固定或动态长度的 `std::span`，用二进制提升返回从 0 开始的下标，找不到时返回 `data.size()`。
+
+默认按升序查找，分别返回首个大于等于 `value` 和首个严格大于 `value` 的元素下标。也可以传入第三个参数指定比较器，区间应按同一比较器排序。
+
+### 6. `cmd_channel` 单对单批次命令通道
+
+`maotl::cmd_channel` 用于在同一进程内把命令从一个发送线程交给一个接收线程。它用 C++26 静态反射从指定命名空间生成命令分发表。命令类型提供 `execcmd(...)`，接收线程可以通过 `recieve_all(args...)` 为这一轮执行传入本地上下文。同一个通道在各翻译单元中应看到同一组完整的命令类型定义。[头文件](include/MaoTL/cmd_channel/cmd_channel.hpp)
+
+- 发送端用 `addto_buffer(cmd)` 暂存命令，再用 `send_buffer()` 整批发布。也可以用静态 `make_cmd_struct(cmd)` 构造持有命令的记录，直接放入公开的 `sender_buffer`。
+- 接收端调用 `recieve_all(args...)`，按发布顺序取批次并在锁外逐条执行，队列为空时返回。命令抛异常时，异常传给调用方，本条命令被释放，下次调用会从下一条继续。
+- `sender_buffer` 由发送端独自访问。两端结束对通道的调用后再销毁通道。
+
+```cpp
+#include "MaoTL/cmd_channel/cmd_channel.hpp"
+#include <cassert>
+#include <thread>
+
+namespace commands {
+  struct Add {
+    int value;
+    void execcmd(int &total) { total += value; }
+  };
+}
+
+int main() {
+  using Channel = maotl::cmd_channel<^^commands, int &>;
+  Channel channel;
+  channel.addto_buffer(commands::Add{2});
+  channel.sender_buffer.push_back(Channel::make_cmd_struct(commands::Add{3}));
+  channel.send_buffer();
+
+  int total = 0;
+  std::jthread receiver([&] { channel.recieve_all(total); });
+  receiver.join();
+  assert(total == 5);
 }
 ```
 

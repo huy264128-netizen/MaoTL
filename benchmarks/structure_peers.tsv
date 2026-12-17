@@ -1,0 +1,203 @@
+group	n	bytes	workload	implementation	ns	checksum
+list	500000	4	build	MaoTL leaf128 node16	0.6788	500000
+list	500000	4	build	Sparque leaf128 node16	0.3964	500000
+list	500000	4	build	MaoTL leaf256 node16	0.8870	500000
+list	500000	4	build	Sparque leaf256 node16	0.5954	500000
+list	500000	4	build	MaoTL default	0.7263	500000
+list	500000	4	build	MaoTL leaf256 node256	1.1556	500000
+list	500000	4	read	MaoTL leaf128 node16	47.7229	16391210495
+list	500000	4	read	Sparque leaf128 node16	57.1073	16391210495
+list	500000	4	read	MaoTL leaf256 node16	42.0405	16391210495
+list	500000	4	read	Sparque leaf256 node16	53.6501	16391210495
+list	500000	4	read	MaoTL default	39.7182	16391210495
+list	500000	4	read	MaoTL leaf256 node256	42.6009	16391210495
+list	500000	4	edit	MaoTL leaf128 node16	248.9558	500000
+list	500000	4	edit	Sparque leaf128 node16	194.4501	500000
+list	500000	4	edit	MaoTL leaf256 node16	218.8246	500000
+list	500000	4	edit	Sparque leaf256 node16	172.5644	500000
+list	500000	4	edit	MaoTL default	178.4999	500000
+list	500000	4	edit	MaoTL leaf256 node256	211.8430	500000
+list	500000	4	local_edit	MaoTL leaf128 node16	156.0190	500000
+list	500000	4	local_edit	Sparque leaf128 node16	76.9280	500000
+list	500000	4	local_edit	MaoTL leaf256 node16	112.1137	500000
+list	500000	4	local_edit	Sparque leaf256 node16	64.5380	500000
+list	500000	4	local_edit	MaoTL default	117.9758	500000
+list	500000	4	local_edit	MaoTL leaf256 node256	148.8521	500000
+list	500000	4	insert	MaoTL leaf128 node16	172.3406	565536
+list	500000	4	insert	Sparque leaf128 node16	98.7769	565536
+list	500000	4	insert	MaoTL leaf256 node16	133.7534	565536
+list	500000	4	insert	Sparque leaf256 node16	86.7483	565536
+list	500000	4	insert	MaoTL default	136.7630	565536
+list	500000	4	insert	MaoTL leaf256 node256	138.2535	565536
+list	500000	4	scan	MaoTL leaf128 node16	1.0664	127147200880
+list	500000	4	scan	Sparque leaf128 node16	0.7597	127147200880
+list	500000	4	scan	MaoTL leaf256 node16	1.1129	127147200880
+list	500000	4	scan	Sparque leaf256 node16	0.9690	127147200880
+list	500000	4	scan	MaoTL default	1.0885	127147200880
+list	500000	4	scan	MaoTL leaf256 node256	0.9288	127147200880
+list	10000000	4	build	MaoTL leaf128 node16	0.9759	10000000
+list	10000000	4	build	Sparque leaf128 node16	0.2997	10000000
+list	10000000	4	build	MaoTL leaf256 node16	1.2368	10000000
+list	10000000	4	build	Sparque leaf256 node16	0.4737	10000000
+list	10000000	4	build	MaoTL default	1.0465	10000000
+list	10000000	4	build	MaoTL leaf256 node256	1.2628	10000000
+list	10000000	4	read	MaoTL leaf128 node16	100.9539	327179210495
+list	10000000	4	read	Sparque leaf128 node16	105.0686	327179210495
+list	10000000	4	read	MaoTL leaf256 node16	79.1939	327179210495
+list	10000000	4	read	Sparque leaf256 node16	95.1510	327179210495
+list	10000000	4	read	MaoTL default	110.2374	327179210495
+list	10000000	4	read	MaoTL leaf256 node256	73.5383	327179210495
+list	10000000	4	edit	MaoTL leaf128 node16	389.4247	10000000
+list	10000000	4	edit	Sparque leaf128 node16	270.4278	10000000
+list	10000000	4	edit	MaoTL leaf256 node16	408.4557	10000000
+list	10000000	4	edit	Sparque leaf256 node16	284.8464	10000000
+list	10000000	4	edit	MaoTL default	396.2064	10000000
+list	10000000	4	edit	MaoTL leaf256 node256	359.9912	10000000
+list	10000000	4	local_edit	MaoTL leaf128 node16	152.3569	10000000
+list	10000000	4	local_edit	Sparque leaf128 node16	70.4204	10000000
+list	10000000	4	local_edit	MaoTL leaf256 node16	163.1517	10000000
+list	10000000	4	local_edit	Sparque leaf256 node16	80.0940	10000000
+list	10000000	4	local_edit	MaoTL default	160.8248	10000000
+list	10000000	4	local_edit	MaoTL leaf256 node256	185.7609	10000000
+list	10000000	4	insert	MaoTL leaf128 node16	369.9044	10065536
+list	10000000	4	insert	Sparque leaf128 node16	215.0683	10065536
+list	10000000	4	insert	MaoTL leaf256 node16	528.8595	10065536
+list	10000000	4	insert	Sparque leaf256 node16	233.8975	10065536
+list	10000000	4	insert	MaoTL default	425.1558	10065536
+list	10000000	4	insert	MaoTL leaf256 node256	556.1185	10065536
+list	10000000	4	scan	MaoTL leaf128 node16	1.3146	50002142450880
+list	10000000	4	scan	Sparque leaf128 node16	1.1545	50002142450880
+list	10000000	4	scan	MaoTL leaf256 node16	1.2892	50002142450880
+list	10000000	4	scan	Sparque leaf256 node16	1.5560	50002142450880
+list	10000000	4	scan	MaoTL default	1.3699	50002142450880
+list	10000000	4	scan	MaoTL leaf256 node256	1.1983	50002142450880
+list	100000000	4	build	MaoTL leaf128 node16	0.7751	100000000
+list	100000000	4	build	Sparque leaf128 node16	0.2968	100000000
+list	100000000	4	build	MaoTL leaf256 node16	1.0435	100000000
+list	100000000	4	build	Sparque leaf256 node16	0.5008	100000000
+list	100000000	4	build	MaoTL default	0.7896	100000000
+list	100000000	4	build	MaoTL leaf256 node256	1.2039	100000000
+list	100000000	4	read	MaoTL leaf128 node16	144.0912	3275129210495
+list	100000000	4	read	Sparque leaf128 node16	191.1219	3275129210495
+list	100000000	4	read	MaoTL leaf256 node16	119.4748	3275129210495
+list	100000000	4	read	Sparque leaf256 node16	158.2982	3275129210495
+list	100000000	4	read	MaoTL default	221.2876	3275129210495
+list	100000000	4	read	MaoTL leaf256 node256	139.7426	3275129210495
+list	100000000	4	edit	MaoTL leaf128 node16	513.9138	100000000
+list	100000000	4	edit	Sparque leaf128 node16	399.0294	100000000
+list	100000000	4	edit	MaoTL leaf256 node16	480.5772	100000000
+list	100000000	4	edit	Sparque leaf256 node16	366.2659	100000000
+list	100000000	4	edit	MaoTL default	588.1220	100000000
+list	100000000	4	edit	MaoTL leaf256 node256	505.1633	100000000
+list	100000000	4	local_edit	MaoTL leaf128 node16	158.6718	100000000
+list	100000000	4	local_edit	Sparque leaf128 node16	90.0045	100000000
+list	100000000	4	local_edit	MaoTL leaf256 node16	135.3831	100000000
+list	100000000	4	local_edit	Sparque leaf256 node16	93.4560	100000000
+list	100000000	4	local_edit	MaoTL default	131.3194	100000000
+list	100000000	4	local_edit	MaoTL leaf256 node256	153.3695	100000000
+list	100000000	4	insert	MaoTL leaf128 node16	567.8667	100065536
+list	100000000	4	insert	Sparque leaf128 node16	442.4648	100065536
+list	100000000	4	insert	MaoTL leaf256 node16	644.6661	100065536
+list	100000000	4	insert	Sparque leaf256 node16	469.8028	100065536
+list	100000000	4	insert	MaoTL default	972.5032	100065536
+list	100000000	4	insert	MaoTL leaf256 node256	794.5910	100065536
+list	100000000	4	scan	MaoTL leaf128 node16	0.7065	5000002097450880
+list	100000000	4	scan	Sparque leaf128 node16	0.5417	5000002097450880
+list	100000000	4	scan	MaoTL leaf256 node16	0.7509	5000002097450880
+list	100000000	4	scan	Sparque leaf256 node16	0.7159	5000002097450880
+list	100000000	4	scan	MaoTL default	0.6995	5000002097450880
+list	100000000	4	scan	MaoTL leaf256 node256	0.6625	5000002097450880
+fenwick	4096	4	build	MaoTL	0.1382	30918
+fenwick	4096	4	sum	MaoTL	11.6190	1010772781
+fenwick	4096	4	lower	MaoTL	24.2825	135416048
+fenwick	4096	4	upper	MaoTL	24.2846	135424563
+fenwick	4096	4	add_and_sum	MaoTL	23.0537	2073198338
+fenwick	1048576	4	build	MaoTL	0.1600	7863575
+fenwick	1048576	4	sum	MaoTL	16.9766	258514533410
+fenwick	1048576	4	lower	MaoTL	160.4643	34368176281
+fenwick	1048576	4	upper	MaoTL	160.9489	34368185121
+fenwick	1048576	4	add_and_sum	MaoTL	108.8183	259306414867
+fenwick	16777216	4	build	MaoTL	0.2183	125847395
+fenwick	16777216	4	sum	MaoTL	45.9587	4131029710260
+fenwick	16777216	4	lower	MaoTL	662.1401	548971313717
+fenwick	16777216	4	upper	MaoTL	648.9779	548971322504
+fenwick	16777216	4	add_and_sum	MaoTL	158.8855	4142928677840
+fenwick	100000000	4	build	MaoTL	0.2184	749947764
+fenwick	100000000	4	sum	MaoTL	67.5585	24609064361961
+fenwick	100000000	4	lower	MaoTL	1030.6160	3274261072986
+fenwick	100000000	4	upper	MaoTL	1022.8135	3274261081726
+fenwick	100000000	4	add_and_sum	MaoTL	197.2021	24676014517174
+pool	8192	8	cold_grow	MaoTL	0.8970	8192
+pool	8192	8	cold_grow	Vector freelist	0.9436	8192
+pool	8192	8	lookup	MaoTL	0.4549	268402688
+pool	8192	8	lookup	Vector freelist	0.4549	268402688
+pool	8192	8	reuse	MaoTL	1.4244	268402688
+pool	8192	8	reuse	Vector freelist	1.6627	268402688
+pool	8192	32	cold_grow	MaoTL	1.4297	8192
+pool	8192	32	cold_grow	Vector freelist	1.4388	8192
+pool	8192	32	lookup	MaoTL	0.5898	268402688
+pool	8192	32	lookup	Vector freelist	0.5897	268402688
+pool	8192	32	reuse	MaoTL	1.5694	268402688
+pool	8192	32	reuse	Vector freelist	1.7988	268402688
+pool	8192	128	cold_grow	MaoTL	4.5104	8192
+pool	8192	128	cold_grow	Vector freelist	4.5343	8192
+pool	8192	128	lookup	MaoTL	0.7825	268402688
+pool	8192	128	lookup	Vector freelist	0.7827	268402688
+pool	8192	128	reuse	MaoTL	3.3343	268402688
+pool	8192	128	reuse	Vector freelist	3.5597	268402688
+pool	65536	8	cold_grow	MaoTL	0.8973	65536
+pool	65536	8	cold_grow	Vector freelist	0.9465	65536
+pool	65536	8	lookup	MaoTL	0.6324	17179607040
+pool	65536	8	lookup	Vector freelist	0.6288	17179607040
+pool	65536	8	reuse	MaoTL	1.7788	17179607040
+pool	65536	8	reuse	Vector freelist	1.9895	17179607040
+pool	65536	32	cold_grow	MaoTL	1.6362	65536
+pool	65536	32	cold_grow	Vector freelist	1.6521	65536
+pool	65536	32	lookup	MaoTL	0.9937	17179607040
+pool	65536	32	lookup	Vector freelist	0.9988	17179607040
+pool	65536	32	reuse	MaoTL	2.1012	17179607040
+pool	65536	32	reuse	Vector freelist	2.2120	17179607040
+pool	65536	128	cold_grow	MaoTL	9.8599	65536
+pool	65536	128	cold_grow	Vector freelist	9.8907	65536
+pool	65536	128	lookup	MaoTL	3.7149	17179607040
+pool	65536	128	lookup	Vector freelist	3.7142	17179607040
+pool	65536	128	reuse	MaoTL	12.8872	17179607040
+pool	65536	128	reuse	Vector freelist	12.5809	17179607040
+pool	262144	8	cold_grow	MaoTL	0.9268	262144
+pool	262144	8	cold_grow	Vector freelist	0.9794	262144
+pool	262144	8	lookup	MaoTL	1.1568	274876858368
+pool	262144	8	lookup	Vector freelist	1.1568	274876858368
+pool	262144	8	reuse	MaoTL	2.4985	274876858368
+pool	262144	8	reuse	Vector freelist	3.3053	274876858368
+pool	262144	32	cold_grow	MaoTL	2.9442	262144
+pool	262144	32	cold_grow	Vector freelist	3.0119	262144
+pool	262144	32	lookup	MaoTL	4.5299	274876858368
+pool	262144	32	lookup	Vector freelist	4.5318	274876858368
+pool	262144	32	reuse	MaoTL	9.3919	274876858368
+pool	262144	32	reuse	Vector freelist	9.3292	274876858368
+pool	262144	128	cold_grow	MaoTL	10.1986	262144
+pool	262144	128	cold_grow	Vector freelist	10.2728	262144
+pool	262144	128	lookup	MaoTL	5.5630	274876858368
+pool	262144	128	lookup	Vector freelist	5.4947	274876858368
+pool	262144	128	reuse	MaoTL	21.9544	274876858368
+pool	262144	128	reuse	Vector freelist	21.6503	274876858368
+fenwick	4096	4	build	gevg/bit Go	1.0873	30918
+fenwick	4096	4	sum	gevg/bit Go	17.7176	1010772781
+fenwick	4096	4	lower	gevg/bit Go	100.9670	135416048
+fenwick	4096	4	upper	gevg/bit Go	100.4464	135424563
+fenwick	4096	4	add_and_sum	gevg/bit Go	35.1326	2073198338
+fenwick	1048576	4	build	gevg/bit Go	1.1044	7863575
+fenwick	1048576	4	sum	gevg/bit Go	25.2278	258514533410
+fenwick	1048576	4	lower	gevg/bit Go	285.9873	34368176281
+fenwick	1048576	4	upper	gevg/bit Go	286.0646	34368185121
+fenwick	1048576	4	add_and_sum	gevg/bit Go	136.6025	259306414867
+fenwick	16777216	4	build	gevg/bit Go	1.0913	125847395
+fenwick	16777216	4	sum	gevg/bit Go	60.2131	4131029710260
+fenwick	16777216	4	lower	gevg/bit Go	868.2387	548971313717
+fenwick	16777216	4	upper	gevg/bit Go	845.0969	548971322504
+fenwick	16777216	4	add_and_sum	gevg/bit Go	211.2021	4142928677840
+fenwick	100000000	4	build	gevg/bit Go	0.8880	749947764
+fenwick	100000000	4	sum	gevg/bit Go	72.3428	24609064361961
+fenwick	100000000	4	lower	gevg/bit Go	938.1898	3274261072986
+fenwick	100000000	4	upper	gevg/bit Go	936.7346	3274261081726
+fenwick	100000000	4	add_and_sum	gevg/bit Go	190.0872	24676014517174

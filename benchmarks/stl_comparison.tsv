@@ -1,0 +1,579 @@
+group	type	n	workload	implementation	ns
+insertion_sort	int dynamic	8	random	MaoTL insertion	11.2456
+insertion_sort	int dynamic	8	random	std::stable_sort	14.8754
+insertion_sort	int dynamic	8	random	std::sort	11.7354
+insertion_sort	int dynamic	8	few_keys	MaoTL insertion	11.5566
+insertion_sort	int dynamic	8	few_keys	std::stable_sort	14.5207
+insertion_sort	int dynamic	8	few_keys	std::sort	11.5689
+insertion_sort	int dynamic	8	sorted	MaoTL insertion	0.9716
+insertion_sort	int dynamic	8	sorted	std::stable_sort	3.8614
+insertion_sort	int dynamic	8	sorted	std::sort	1.8386
+insertion_sort	int dynamic	8	reverse	MaoTL insertion	2.6709
+insertion_sort	int dynamic	8	reverse	std::stable_sort	6.1629
+insertion_sort	int dynamic	8	reverse	std::sort	5.6441
+insertion_sort	int dynamic	8	nearly_sorted	MaoTL insertion	2.1696
+insertion_sort	int dynamic	8	nearly_sorted	std::stable_sort	6.4174
+insertion_sort	int dynamic	8	nearly_sorted	std::sort	2.9338
+insertion_sort	int dynamic	8	equal	MaoTL insertion	0.9716
+insertion_sort	int dynamic	8	equal	std::stable_sort	3.8951
+insertion_sort	int dynamic	8	equal	std::sort	1.8372
+insertion_sort	int dynamic	16	random	MaoTL insertion	13.7768
+insertion_sort	int dynamic	16	random	std::stable_sort	19.0569
+insertion_sort	int dynamic	16	random	std::sort	14.5401
+insertion_sort	int dynamic	16	few_keys	MaoTL insertion	13.6880
+insertion_sort	int dynamic	16	few_keys	std::stable_sort	18.7176
+insertion_sort	int dynamic	16	few_keys	std::sort	14.3827
+insertion_sort	int dynamic	16	sorted	MaoTL insertion	0.9586
+insertion_sort	int dynamic	16	sorted	std::stable_sort	3.6680
+insertion_sort	int dynamic	16	sorted	std::sort	2.7331
+insertion_sort	int dynamic	16	reverse	MaoTL insertion	4.3156
+insertion_sort	int dynamic	16	reverse	std::stable_sort	7.2941
+insertion_sort	int dynamic	16	reverse	std::sort	6.5851
+insertion_sort	int dynamic	16	nearly_sorted	MaoTL insertion	1.5383
+insertion_sort	int dynamic	16	nearly_sorted	std::stable_sort	5.3158
+insertion_sort	int dynamic	16	nearly_sorted	std::sort	2.2168
+insertion_sort	int dynamic	16	equal	MaoTL insertion	2.8095
+insertion_sort	int dynamic	16	equal	std::stable_sort	3.7522
+insertion_sort	int dynamic	16	equal	std::sort	2.8468
+insertion_sort	int dynamic	32	random	MaoTL insertion	16.3462
+insertion_sort	int dynamic	32	random	std::stable_sort	24.8201
+insertion_sort	int dynamic	32	random	std::sort	24.1910
+insertion_sort	int dynamic	32	few_keys	MaoTL insertion	15.7277
+insertion_sort	int dynamic	32	few_keys	std::stable_sort	24.3045
+insertion_sort	int dynamic	32	few_keys	std::sort	24.3095
+insertion_sort	int dynamic	32	sorted	MaoTL insertion	1.5415
+insertion_sort	int dynamic	32	sorted	std::stable_sort	3.2874
+insertion_sort	int dynamic	32	sorted	std::sort	1.5914
+insertion_sort	int dynamic	32	reverse	MaoTL insertion	7.8006
+insertion_sort	int dynamic	32	reverse	std::stable_sort	6.3410
+insertion_sort	int dynamic	32	reverse	std::sort	1.7281
+insertion_sort	int dynamic	32	nearly_sorted	MaoTL insertion	1.6644
+insertion_sort	int dynamic	32	nearly_sorted	std::stable_sort	4.5205
+insertion_sort	int dynamic	32	nearly_sorted	std::sort	2.8034
+insertion_sort	int dynamic	32	equal	MaoTL insertion	1.5408
+insertion_sort	int dynamic	32	equal	std::stable_sort	3.2873
+insertion_sort	int dynamic	32	equal	std::sort	1.4102
+insertion_sort	int dynamic	64	random	MaoTL insertion	19.6605
+insertion_sort	int dynamic	64	random	std::stable_sort	31.0010
+insertion_sort	int dynamic	64	random	std::sort	30.2548
+insertion_sort	int dynamic	64	few_keys	MaoTL insertion	19.1946
+insertion_sort	int dynamic	64	few_keys	std::stable_sort	29.4438
+insertion_sort	int dynamic	64	few_keys	std::sort	29.5740
+insertion_sort	int dynamic	64	sorted	MaoTL insertion	1.1953
+insertion_sort	int dynamic	64	sorted	std::stable_sort	3.6768
+insertion_sort	int dynamic	64	sorted	std::sort	2.9888
+insertion_sort	int dynamic	64	reverse	MaoTL insertion	16.6457
+insertion_sort	int dynamic	64	reverse	std::stable_sort	6.9768
+insertion_sort	int dynamic	64	reverse	std::sort	2.1339
+insertion_sort	int dynamic	64	nearly_sorted	MaoTL insertion	2.2021
+insertion_sort	int dynamic	64	nearly_sorted	std::stable_sort	4.4404
+insertion_sort	int dynamic	64	nearly_sorted	std::sort	3.5907
+insertion_sort	int dynamic	64	equal	MaoTL insertion	1.1946
+insertion_sort	int dynamic	64	equal	std::stable_sort	3.6049
+insertion_sort	int dynamic	64	equal	std::sort	1.6562
+insertion_sort	int fixed	16	random	MaoTL insertion	11.8589
+insertion_sort	int fixed	16	random	std::stable_sort	17.9786
+insertion_sort	int fixed	16	random	std::sort	14.4683
+insertion_sort	int fixed	16	few_keys	MaoTL insertion	11.9316
+insertion_sort	int fixed	16	few_keys	std::stable_sort	17.6033
+insertion_sort	int fixed	16	few_keys	std::sort	14.3594
+insertion_sort	int fixed	16	sorted	MaoTL insertion	0.8195
+insertion_sort	int fixed	16	sorted	std::stable_sort	3.6539
+insertion_sort	int fixed	16	sorted	std::sort	1.1432
+insertion_sort	int fixed	16	reverse	MaoTL insertion	2.7561
+insertion_sort	int fixed	16	reverse	std::stable_sort	7.2262
+insertion_sort	int fixed	16	reverse	std::sort	6.5025
+insertion_sort	int fixed	16	nearly_sorted	MaoTL insertion	2.5030
+insertion_sort	int fixed	16	nearly_sorted	std::stable_sort	5.3298
+insertion_sort	int fixed	16	nearly_sorted	std::sort	1.9347
+insertion_sort	int fixed	16	equal	MaoTL insertion	0.8224
+insertion_sort	int fixed	16	equal	std::stable_sort	3.6686
+insertion_sort	int fixed	16	equal	std::sort	2.6660
+insertion_sort	int fixed	32	random	MaoTL insertion	15.5436
+insertion_sort	int fixed	32	random	std::stable_sort	24.5999
+insertion_sort	int fixed	32	random	std::sort	24.2874
+insertion_sort	int fixed	32	few_keys	MaoTL insertion	15.5077
+insertion_sort	int fixed	32	few_keys	std::stable_sort	24.0872
+insertion_sort	int fixed	32	few_keys	std::sort	24.3050
+insertion_sort	int fixed	32	sorted	MaoTL insertion	1.2161
+insertion_sort	int fixed	32	sorted	std::stable_sort	3.1701
+insertion_sort	int fixed	32	sorted	std::sort	1.6686
+insertion_sort	int fixed	32	reverse	MaoTL insertion	7.4482
+insertion_sort	int fixed	32	reverse	std::stable_sort	6.3218
+insertion_sort	int fixed	32	reverse	std::sort	1.7196
+insertion_sort	int fixed	32	nearly_sorted	MaoTL insertion	2.9634
+insertion_sort	int fixed	32	nearly_sorted	std::stable_sort	4.6978
+insertion_sort	int fixed	32	nearly_sorted	std::sort	2.9175
+insertion_sort	int fixed	32	equal	MaoTL insertion	1.2090
+insertion_sort	int fixed	32	equal	std::stable_sort	3.2222
+insertion_sort	int fixed	32	equal	std::sort	1.5484
+stable_sort	int dynamic	32	random	MaoTL cmov	17.4702
+stable_sort	int dynamic	32	random	MaoTL branch	20.7248
+stable_sort	int dynamic	32	random	std::stable_sort	24.8099
+stable_sort	int dynamic	32	few_keys	MaoTL cmov	17.5200
+stable_sort	int dynamic	32	few_keys	MaoTL branch	20.6504
+stable_sort	int dynamic	32	few_keys	std::stable_sort	24.2955
+stable_sort	int dynamic	32	sorted	MaoTL cmov	1.2963
+stable_sort	int dynamic	32	sorted	MaoTL branch	1.2269
+stable_sort	int dynamic	32	sorted	std::stable_sort	3.4697
+stable_sort	int dynamic	32	reverse	MaoTL cmov	6.2173
+stable_sort	int dynamic	32	reverse	MaoTL branch	4.9662
+stable_sort	int dynamic	32	reverse	std::stable_sort	6.3505
+stable_sort	int dynamic	32	nearly_sorted	MaoTL cmov	5.5722
+stable_sort	int dynamic	32	nearly_sorted	MaoTL branch	4.4884
+stable_sort	int dynamic	32	nearly_sorted	std::stable_sort	4.8887
+stable_sort	int dynamic	32	equal	MaoTL cmov	1.2860
+stable_sort	int dynamic	32	equal	MaoTL branch	1.2138
+stable_sort	int dynamic	32	equal	std::stable_sort	3.4233
+stable_sort	int dynamic	256	random	MaoTL cmov	30.6727
+stable_sort	int dynamic	256	random	MaoTL branch	46.9999
+stable_sort	int dynamic	256	random	std::stable_sort	42.5087
+stable_sort	int dynamic	256	few_keys	MaoTL cmov	30.4369
+stable_sort	int dynamic	256	few_keys	MaoTL branch	38.2904
+stable_sort	int dynamic	256	few_keys	std::stable_sort	35.2024
+stable_sort	int dynamic	256	sorted	MaoTL cmov	1.2683
+stable_sort	int dynamic	256	sorted	MaoTL branch	1.2875
+stable_sort	int dynamic	256	sorted	std::stable_sort	4.2562
+stable_sort	int dynamic	256	reverse	MaoTL cmov	12.9152
+stable_sort	int dynamic	256	reverse	MaoTL branch	10.0906
+stable_sort	int dynamic	256	reverse	std::stable_sort	7.5454
+stable_sort	int dynamic	256	nearly_sorted	MaoTL cmov	9.6633
+stable_sort	int dynamic	256	nearly_sorted	MaoTL branch	6.6199
+stable_sort	int dynamic	256	nearly_sorted	std::stable_sort	5.3116
+stable_sort	int dynamic	256	equal	MaoTL cmov	1.2534
+stable_sort	int dynamic	256	equal	MaoTL branch	1.2703
+stable_sort	int dynamic	256	equal	std::stable_sort	4.3759
+stable_sort	int dynamic	4096	random	MaoTL cmov	45.4950
+stable_sort	int dynamic	4096	random	MaoTL branch	84.5412
+stable_sort	int dynamic	4096	random	std::stable_sort	66.0999
+stable_sort	int dynamic	4096	few_keys	MaoTL cmov	44.6261
+stable_sort	int dynamic	4096	few_keys	MaoTL branch	50.1403
+stable_sort	int dynamic	4096	few_keys	std::stable_sort	39.1535
+stable_sort	int dynamic	4096	sorted	MaoTL cmov	1.3458
+stable_sort	int dynamic	4096	sorted	MaoTL branch	1.3736
+stable_sort	int dynamic	4096	sorted	std::stable_sort	5.4817
+stable_sort	int dynamic	4096	reverse	MaoTL cmov	19.0005
+stable_sort	int dynamic	4096	reverse	MaoTL branch	19.4777
+stable_sort	int dynamic	4096	reverse	std::stable_sort	8.6319
+stable_sort	int dynamic	4096	nearly_sorted	MaoTL cmov	22.6470
+stable_sort	int dynamic	4096	nearly_sorted	MaoTL branch	14.7285
+stable_sort	int dynamic	4096	nearly_sorted	std::stable_sort	7.4592
+stable_sort	int dynamic	4096	equal	MaoTL cmov	1.0598
+stable_sort	int dynamic	4096	equal	MaoTL branch	1.0815
+stable_sort	int dynamic	4096	equal	std::stable_sort	4.1896
+stable_sort	int dynamic	16384	random	MaoTL cmov	41.6835
+stable_sort	int dynamic	16384	random	MaoTL branch	80.0059
+stable_sort	int dynamic	16384	random	std::stable_sort	60.8566
+stable_sort	int dynamic	16384	few_keys	MaoTL cmov	37.6719
+stable_sort	int dynamic	16384	few_keys	MaoTL branch	38.7347
+stable_sort	int dynamic	16384	few_keys	std::stable_sort	29.8763
+stable_sort	int dynamic	16384	sorted	MaoTL cmov	1.3299
+stable_sort	int dynamic	16384	sorted	MaoTL branch	1.3215
+stable_sort	int dynamic	16384	sorted	std::stable_sort	5.1021
+stable_sort	int dynamic	16384	reverse	MaoTL cmov	16.8238
+stable_sort	int dynamic	16384	reverse	MaoTL branch	14.9802
+stable_sort	int dynamic	16384	reverse	std::stable_sort	7.4039
+stable_sort	int dynamic	16384	nearly_sorted	MaoTL cmov	24.8072
+stable_sort	int dynamic	16384	nearly_sorted	MaoTL branch	16.5210
+stable_sort	int dynamic	16384	nearly_sorted	std::stable_sort	7.5261
+stable_sort	int dynamic	16384	equal	MaoTL cmov	1.3165
+stable_sort	int dynamic	16384	equal	MaoTL branch	1.3291
+stable_sort	int dynamic	16384	equal	std::stable_sort	4.8626
+stable_sort	int dynamic	262144	random	MaoTL cmov	52.2367
+stable_sort	int dynamic	262144	random	MaoTL branch	103.6577
+stable_sort	int dynamic	262144	random	std::stable_sort	74.2494
+stable_sort	int dynamic	262144	few_keys	MaoTL cmov	51.7823
+stable_sort	int dynamic	262144	few_keys	MaoTL branch	47.3693
+stable_sort	int dynamic	262144	few_keys	std::stable_sort	30.9631
+stable_sort	int dynamic	262144	sorted	MaoTL cmov	1.9390
+stable_sort	int dynamic	262144	sorted	MaoTL branch	1.9413
+stable_sort	int dynamic	262144	sorted	std::stable_sort	5.9463
+stable_sort	int dynamic	262144	reverse	MaoTL cmov	25.4580
+stable_sort	int dynamic	262144	reverse	MaoTL branch	19.1520
+stable_sort	int dynamic	262144	reverse	std::stable_sort	8.3117
+stable_sort	int dynamic	262144	nearly_sorted	MaoTL cmov	38.4580
+stable_sort	int dynamic	262144	nearly_sorted	MaoTL branch	25.6591
+stable_sort	int dynamic	262144	nearly_sorted	std::stable_sort	10.0053
+stable_sort	int dynamic	262144	equal	MaoTL cmov	1.9129
+stable_sort	int dynamic	262144	equal	MaoTL branch	1.9150
+stable_sort	int dynamic	262144	equal	std::stable_sort	5.7210
+stable_sort	int fixed	32	random	MaoTL cmov	10.8443
+stable_sort	int fixed	32	random	MaoTL branch	12.6205
+stable_sort	int fixed	32	random	std::stable_sort	17.4150
+stable_sort	int fixed	32	few_keys	MaoTL cmov	10.6332
+stable_sort	int fixed	32	few_keys	MaoTL branch	12.5198
+stable_sort	int fixed	32	few_keys	std::stable_sort	17.1997
+stable_sort	int fixed	32	sorted	MaoTL cmov	0.5618
+stable_sort	int fixed	32	sorted	MaoTL branch	0.5610
+stable_sort	int fixed	32	sorted	std::stable_sort	2.3402
+stable_sort	int fixed	32	reverse	MaoTL cmov	3.3147
+stable_sort	int fixed	32	reverse	MaoTL branch	2.3867
+stable_sort	int fixed	32	reverse	std::stable_sort	4.5118
+stable_sort	int fixed	32	nearly_sorted	MaoTL cmov	2.7317
+stable_sort	int fixed	32	nearly_sorted	MaoTL branch	1.8829
+stable_sort	int fixed	32	nearly_sorted	std::stable_sort	3.1505
+stable_sort	int fixed	32	equal	MaoTL cmov	0.5778
+stable_sort	int fixed	32	equal	MaoTL branch	0.5755
+stable_sort	int fixed	32	equal	std::stable_sort	2.2251
+stable_sort	int fixed	256	random	MaoTL cmov	18.9567
+stable_sort	int fixed	256	random	MaoTL branch	27.0331
+stable_sort	int fixed	256	random	std::stable_sort	30.4148
+stable_sort	int fixed	256	few_keys	MaoTL cmov	18.8357
+stable_sort	int fixed	256	few_keys	MaoTL branch	21.9652
+stable_sort	int fixed	256	few_keys	std::stable_sort	25.1928
+stable_sort	int fixed	256	sorted	MaoTL cmov	0.8160
+stable_sort	int fixed	256	sorted	MaoTL branch	0.7853
+stable_sort	int fixed	256	sorted	std::stable_sort	3.2563
+stable_sort	int fixed	256	reverse	MaoTL cmov	6.6901
+stable_sort	int fixed	256	reverse	MaoTL branch	2.8983
+stable_sort	int fixed	256	reverse	std::stable_sort	5.3020
+stable_sort	int fixed	256	nearly_sorted	MaoTL cmov	5.1433
+stable_sort	int fixed	256	nearly_sorted	MaoTL branch	2.0813
+stable_sort	int fixed	256	nearly_sorted	std::stable_sort	3.8868
+stable_sort	int fixed	256	equal	MaoTL cmov	0.8185
+stable_sort	int fixed	256	equal	MaoTL branch	0.7853
+stable_sort	int fixed	256	equal	std::stable_sort	3.2361
+stable_sort	record32 dynamic	256	random	MaoTL cmov	23.4703
+stable_sort	record32 dynamic	256	random	MaoTL branch	31.4554
+stable_sort	record32 dynamic	256	random	std::stable_sort	33.3639
+stable_sort	record32 dynamic	256	few_keys	MaoTL cmov	23.2042
+stable_sort	record32 dynamic	256	few_keys	MaoTL branch	26.3768
+stable_sort	record32 dynamic	256	few_keys	std::stable_sort	28.1288
+stable_sort	record32 dynamic	256	sorted	MaoTL cmov	3.5613
+stable_sort	record32 dynamic	256	sorted	MaoTL branch	4.3969
+stable_sort	record32 dynamic	256	sorted	std::stable_sort	5.9484
+stable_sort	record32 dynamic	256	reverse	MaoTL cmov	12.0448
+stable_sort	record32 dynamic	256	reverse	MaoTL branch	8.1336
+stable_sort	record32 dynamic	256	reverse	std::stable_sort	9.0317
+stable_sort	record32 dynamic	256	nearly_sorted	MaoTL cmov	7.4412
+stable_sort	record32 dynamic	256	nearly_sorted	MaoTL branch	5.1148
+stable_sort	record32 dynamic	256	nearly_sorted	std::stable_sort	6.5426
+stable_sort	record32 dynamic	256	equal	MaoTL cmov	4.0459
+stable_sort	record32 dynamic	256	equal	MaoTL branch	4.6607
+stable_sort	record32 dynamic	256	equal	std::stable_sort	5.8746
+stable_sort	record32 dynamic	16384	random	MaoTL cmov	42.2433
+stable_sort	record32 dynamic	16384	random	MaoTL branch	60.2176
+stable_sort	record32 dynamic	16384	random	std::stable_sort	61.7438
+stable_sort	record32 dynamic	16384	few_keys	MaoTL cmov	41.9005
+stable_sort	record32 dynamic	16384	few_keys	MaoTL branch	31.8978
+stable_sort	record32 dynamic	16384	few_keys	std::stable_sort	34.2480
+stable_sort	record32 dynamic	16384	sorted	MaoTL cmov	8.5048
+stable_sort	record32 dynamic	16384	sorted	MaoTL branch	8.8426
+stable_sort	record32 dynamic	16384	sorted	std::stable_sort	9.9545
+stable_sort	record32 dynamic	16384	reverse	MaoTL cmov	26.2984
+stable_sort	record32 dynamic	16384	reverse	MaoTL branch	13.7310
+stable_sort	record32 dynamic	16384	reverse	std::stable_sort	14.0716
+stable_sort	record32 dynamic	16384	nearly_sorted	MaoTL cmov	28.8840
+stable_sort	record32 dynamic	16384	nearly_sorted	MaoTL branch	10.6181
+stable_sort	record32 dynamic	16384	nearly_sorted	std::stable_sort	11.8598
+stable_sort	record32 dynamic	16384	equal	MaoTL cmov	8.5346
+stable_sort	record32 dynamic	16384	equal	MaoTL branch	8.9062
+stable_sort	record32 dynamic	16384	equal	std::stable_sort	9.9938
+stable_sort	record32 dynamic	262144	random	MaoTL cmov	66.6534
+stable_sort	record32 dynamic	262144	random	MaoTL branch	85.7673
+stable_sort	record32 dynamic	262144	random	std::stable_sort	83.5911
+stable_sort	record32 dynamic	262144	few_keys	MaoTL cmov	65.2312
+stable_sort	record32 dynamic	262144	few_keys	MaoTL branch	46.6965
+stable_sort	record32 dynamic	262144	few_keys	std::stable_sort	41.6771
+stable_sort	record32 dynamic	262144	sorted	MaoTL cmov	22.2539
+stable_sort	record32 dynamic	262144	sorted	MaoTL branch	22.6983
+stable_sort	record32 dynamic	262144	sorted	std::stable_sort	19.6082
+stable_sort	record32 dynamic	262144	reverse	MaoTL cmov	50.4325
+stable_sort	record32 dynamic	262144	reverse	MaoTL branch	32.9077
+stable_sort	record32 dynamic	262144	reverse	std::stable_sort	25.4792
+stable_sort	record32 dynamic	262144	nearly_sorted	MaoTL cmov	49.1602
+stable_sort	record32 dynamic	262144	nearly_sorted	MaoTL branch	27.1622
+stable_sort	record32 dynamic	262144	nearly_sorted	std::stable_sort	22.1645
+stable_sort	record32 dynamic	262144	equal	MaoTL cmov	22.3462
+stable_sort	record32 dynamic	262144	equal	MaoTL branch	23.2249
+stable_sort	record32 dynamic	262144	equal	std::stable_sort	19.6745
+lower_bound	int dynamic	32	uniform	MaoTL	6.4944
+lower_bound	int dynamic	32	uniform	std::lower_bound	15.4810
+lower_bound	int dynamic	32	tail	MaoTL	5.9227
+lower_bound	int dynamic	32	tail	std::lower_bound	8.6980
+lower_bound	int dynamic	32	above	MaoTL	3.8278
+lower_bound	int dynamic	32	above	std::lower_bound	3.6555
+upper_bound	int dynamic	32	uniform	MaoTL	7.0886
+upper_bound	int dynamic	32	uniform	std::upper_bound	16.0690
+upper_bound	int dynamic	32	tail	MaoTL	9.3047
+upper_bound	int dynamic	32	tail	std::upper_bound	7.8571
+upper_bound	int dynamic	32	above	MaoTL	3.7599
+upper_bound	int dynamic	32	above	std::upper_bound	3.6635
+lower_bound	int dynamic	33	uniform	MaoTL	6.5196
+lower_bound	int dynamic	33	uniform	std::lower_bound	15.4572
+lower_bound	int dynamic	33	tail	MaoTL	5.9243
+lower_bound	int dynamic	33	tail	std::lower_bound	7.9583
+lower_bound	int dynamic	33	above	MaoTL	3.8282
+lower_bound	int dynamic	33	above	std::lower_bound	3.3148
+upper_bound	int dynamic	33	uniform	MaoTL	7.0441
+upper_bound	int dynamic	33	uniform	std::upper_bound	16.2262
+upper_bound	int dynamic	33	tail	MaoTL	9.6042
+upper_bound	int dynamic	33	tail	std::upper_bound	8.2211
+upper_bound	int dynamic	33	above	MaoTL	3.5898
+upper_bound	int dynamic	33	above	std::upper_bound	3.6512
+lower_bound	int dynamic	1000	uniform	MaoTL	11.6856
+lower_bound	int dynamic	1000	uniform	std::lower_bound	43.6436
+lower_bound	int dynamic	1000	tail	MaoTL	12.3355
+lower_bound	int dynamic	1000	tail	std::lower_bound	28.0282
+lower_bound	int dynamic	1000	above	MaoTL	7.6773
+lower_bound	int dynamic	1000	above	std::lower_bound	5.8014
+upper_bound	int dynamic	1000	uniform	MaoTL	11.7584
+upper_bound	int dynamic	1000	uniform	std::upper_bound	43.1732
+upper_bound	int dynamic	1000	tail	MaoTL	12.8600
+upper_bound	int dynamic	1000	tail	std::upper_bound	29.2112
+upper_bound	int dynamic	1000	above	MaoTL	7.6058
+upper_bound	int dynamic	1000	above	std::upper_bound	5.7131
+lower_bound	int dynamic	1024	uniform	MaoTL	12.9911
+lower_bound	int dynamic	1024	uniform	std::lower_bound	44.5562
+lower_bound	int dynamic	1024	tail	MaoTL	12.9774
+lower_bound	int dynamic	1024	tail	std::lower_bound	28.2503
+lower_bound	int dynamic	1024	above	MaoTL	5.5120
+lower_bound	int dynamic	1024	above	std::lower_bound	6.3388
+upper_bound	int dynamic	1024	uniform	MaoTL	13.0037
+upper_bound	int dynamic	1024	uniform	std::upper_bound	45.6401
+upper_bound	int dynamic	1024	tail	MaoTL	12.9853
+upper_bound	int dynamic	1024	tail	std::upper_bound	28.6680
+upper_bound	int dynamic	1024	above	MaoTL	5.4168
+upper_bound	int dynamic	1024	above	std::upper_bound	6.3955
+lower_bound	int dynamic	1536	uniform	MaoTL	13.0028
+lower_bound	int dynamic	1536	uniform	std::lower_bound	46.4795
+lower_bound	int dynamic	1536	tail	MaoTL	12.9706
+lower_bound	int dynamic	1536	tail	std::lower_bound	30.7423
+lower_bound	int dynamic	1536	above	MaoTL	5.5427
+lower_bound	int dynamic	1536	above	std::lower_bound	6.3385
+upper_bound	int dynamic	1536	uniform	MaoTL	13.0213
+upper_bound	int dynamic	1536	uniform	std::upper_bound	47.4260
+upper_bound	int dynamic	1536	tail	MaoTL	13.0547
+upper_bound	int dynamic	1536	tail	std::upper_bound	32.1283
+upper_bound	int dynamic	1536	above	MaoTL	6.2328
+upper_bound	int dynamic	1536	above	std::upper_bound	6.3885
+lower_bound	int dynamic	65536	uniform	MaoTL	35.2441
+lower_bound	int dynamic	65536	uniform	std::lower_bound	102.6261
+lower_bound	int dynamic	65536	tail	MaoTL	24.4775
+lower_bound	int dynamic	65536	tail	std::lower_bound	70.3922
+lower_bound	int dynamic	65536	above	MaoTL	8.2502
+lower_bound	int dynamic	65536	above	std::lower_bound	10.4752
+upper_bound	int dynamic	65536	uniform	MaoTL	35.2721
+upper_bound	int dynamic	65536	uniform	std::upper_bound	102.6169
+upper_bound	int dynamic	65536	tail	MaoTL	24.6472
+upper_bound	int dynamic	65536	tail	std::upper_bound	72.4452
+upper_bound	int dynamic	65536	above	MaoTL	8.0060
+upper_bound	int dynamic	65536	above	std::upper_bound	10.6426
+lower_bound	int dynamic	1048576	uniform	MaoTL	86.7534
+lower_bound	int dynamic	1048576	uniform	std::lower_bound	174.5751
+lower_bound	int dynamic	1048576	tail	MaoTL	45.4167
+lower_bound	int dynamic	1048576	tail	std::lower_bound	121.3711
+lower_bound	int dynamic	1048576	above	MaoTL	9.7675
+lower_bound	int dynamic	1048576	above	std::lower_bound	13.8213
+upper_bound	int dynamic	1048576	uniform	MaoTL	87.0153
+upper_bound	int dynamic	1048576	uniform	std::upper_bound	178.2052
+upper_bound	int dynamic	1048576	tail	MaoTL	45.5057
+upper_bound	int dynamic	1048576	tail	std::upper_bound	120.1527
+upper_bound	int dynamic	1048576	above	MaoTL	9.4671
+upper_bound	int dynamic	1048576	above	std::upper_bound	14.1501
+lower_bound	int fixed	32	uniform	MaoTL	2.7910
+lower_bound	int fixed	32	uniform	std::lower_bound	15.3531
+lower_bound	int fixed	32	tail	MaoTL	2.4668
+lower_bound	int fixed	32	tail	std::lower_bound	8.5605
+lower_bound	int fixed	32	above	MaoTL	1.8277
+lower_bound	int fixed	32	above	std::lower_bound	3.6780
+upper_bound	int fixed	32	uniform	MaoTL	2.5135
+upper_bound	int fixed	32	uniform	std::upper_bound	16.4231
+upper_bound	int fixed	32	tail	MaoTL	3.4228
+upper_bound	int fixed	32	tail	std::upper_bound	8.9104
+upper_bound	int fixed	32	above	MaoTL	1.8281
+upper_bound	int fixed	32	above	std::upper_bound	3.6556
+lower_bound	int fixed	33	uniform	MaoTL	5.3236
+lower_bound	int fixed	33	uniform	std::lower_bound	16.6873
+lower_bound	int fixed	33	tail	MaoTL	2.4222
+lower_bound	int fixed	33	tail	std::lower_bound	8.4161
+lower_bound	int fixed	33	above	MaoTL	1.8279
+lower_bound	int fixed	33	above	std::lower_bound	3.3637
+upper_bound	int fixed	33	uniform	MaoTL	3.4446
+upper_bound	int fixed	33	uniform	std::upper_bound	16.9651
+upper_bound	int fixed	33	tail	MaoTL	3.9414
+upper_bound	int fixed	33	tail	std::upper_bound	8.2605
+upper_bound	int fixed	33	above	MaoTL	2.1331
+upper_bound	int fixed	33	above	std::upper_bound	3.6569
+lower_bound	int fixed	1000	uniform	MaoTL	21.4441
+lower_bound	int fixed	1000	uniform	std::lower_bound	49.6259
+lower_bound	int fixed	1000	tail	MaoTL	21.8985
+lower_bound	int fixed	1000	tail	std::lower_bound	28.8393
+lower_bound	int fixed	1000	above	MaoTL	2.4382
+lower_bound	int fixed	1000	above	std::lower_bound	5.3429
+upper_bound	int fixed	1000	uniform	MaoTL	21.2316
+upper_bound	int fixed	1000	uniform	std::upper_bound	47.8777
+upper_bound	int fixed	1000	tail	MaoTL	22.1792
+upper_bound	int fixed	1000	tail	std::upper_bound	29.3254
+upper_bound	int fixed	1000	above	MaoTL	2.4378
+upper_bound	int fixed	1000	above	std::upper_bound	5.3498
+lower_bound	int fixed	1024	uniform	MaoTL	6.6703
+lower_bound	int fixed	1024	uniform	std::lower_bound	46.0830
+lower_bound	int fixed	1024	tail	MaoTL	7.4295
+lower_bound	int fixed	1024	tail	std::lower_bound	28.4793
+lower_bound	int fixed	1024	above	MaoTL	1.8279
+lower_bound	int fixed	1024	above	std::lower_bound	5.9800
+upper_bound	int fixed	1024	uniform	MaoTL	7.2659
+upper_bound	int fixed	1024	uniform	std::upper_bound	46.8889
+upper_bound	int fixed	1024	tail	MaoTL	6.6641
+upper_bound	int fixed	1024	tail	std::upper_bound	29.5246
+upper_bound	int fixed	1024	above	MaoTL	1.8284
+upper_bound	int fixed	1024	above	std::upper_bound	5.9688
+lower_bound	int fixed	1536	uniform	MaoTL	7.3821
+lower_bound	int fixed	1536	uniform	std::lower_bound	47.5823
+lower_bound	int fixed	1536	tail	MaoTL	6.0976
+lower_bound	int fixed	1536	tail	std::lower_bound	30.6337
+lower_bound	int fixed	1536	above	MaoTL	2.1331
+lower_bound	int fixed	1536	above	std::lower_bound	5.9778
+upper_bound	int fixed	1536	uniform	MaoTL	7.1376
+upper_bound	int fixed	1536	uniform	std::upper_bound	47.9927
+upper_bound	int fixed	1536	tail	MaoTL	6.1129
+upper_bound	int fixed	1536	tail	std::upper_bound	32.1011
+upper_bound	int fixed	1536	above	MaoTL	2.4370
+upper_bound	int fixed	1536	above	std::upper_bound	5.9950
+lower_bound	int fixed	65536	uniform	MaoTL	22.8994
+lower_bound	int fixed	65536	uniform	std::lower_bound	99.2177
+lower_bound	int fixed	65536	tail	MaoTL	13.7466
+lower_bound	int fixed	65536	tail	std::lower_bound	71.4253
+lower_bound	int fixed	65536	above	MaoTL	1.8282
+lower_bound	int fixed	65536	above	std::lower_bound	10.1276
+upper_bound	int fixed	65536	uniform	MaoTL	22.9134
+upper_bound	int fixed	65536	uniform	std::upper_bound	102.2338
+upper_bound	int fixed	65536	tail	MaoTL	13.7707
+upper_bound	int fixed	65536	tail	std::upper_bound	71.1033
+upper_bound	int fixed	65536	above	MaoTL	1.8282
+upper_bound	int fixed	65536	above	std::upper_bound	10.1286
+lower_bound	int fixed	1048576	uniform	MaoTL	64.4447
+lower_bound	int fixed	1048576	uniform	std::lower_bound	174.8781
+lower_bound	int fixed	1048576	tail	MaoTL	33.8916
+lower_bound	int fixed	1048576	tail	std::lower_bound	117.8545
+lower_bound	int fixed	1048576	above	MaoTL	1.8426
+lower_bound	int fixed	1048576	above	std::lower_bound	13.4601
+upper_bound	int fixed	1048576	uniform	MaoTL	64.5712
+upper_bound	int fixed	1048576	uniform	std::upper_bound	172.5230
+upper_bound	int fixed	1048576	tail	MaoTL	33.9461
+upper_bound	int fixed	1048576	tail	std::upper_bound	116.6066
+upper_bound	int fixed	1048576	above	MaoTL	1.8283
+upper_bound	int fixed	1048576	above	std::upper_bound	13.4612
+sequence	uint32	8192	bulk	MaoTL list	0.3742
+sequence	uint32	8192	bulk	std::vector	0.0477
+sequence	uint32	8192	bulk	std::deque	0.1211
+sequence	uint32	8192	bulk	std::list	8.8821
+sequence	uint32	8192	append	MaoTL list	23.0875
+sequence	uint32	8192	append	std::vector	0.6011
+sequence	uint32	8192	append	std::deque	0.5533
+sequence	uint32	8192	append	std::list	8.4210
+sequence	uint32	8192	read	MaoTL list	6.2080
+sequence	uint32	8192	read	std::vector	0.3672
+sequence	uint32	8192	read	std::deque	1.9663
+sequence	uint32	8192	read	std::list	2545.5581
+sequence	uint32	8192	edit	MaoTL list	53.5630
+sequence	uint32	8192	edit	std::vector	258.5552
+sequence	uint32	8192	edit	std::deque	642.3276
+sequence	uint32	8192	edit	std::list	2566.9556
+sequence	uint32	8192	read_range64	MaoTL list	16.6523
+sequence	uint32	8192	read_range64	std::vector	5.9092
+sequence	uint32	8192	read_range64	std::deque	51.1172
+sequence	uint32	8192	read_range64	std::list	2641.3350
+sequence	uint32	8192	write_range64	MaoTL list	12.3623
+sequence	uint32	8192	write_range64	std::vector	4.6328
+sequence	uint32	8192	write_range64	std::deque	8.4043
+sequence	uint32	8192	write_range64	std::list	2637.1763
+sequence	uint32	8192	scan	MaoTL list	0.3841
+sequence	uint32	8192	scan	std::vector	0.1507
+sequence	uint32	8192	scan	std::deque	0.3105
+sequence	uint32	8192	scan	std::list	1.2247
+sequence	uint32	8192	reverse_scan	MaoTL list	1.1282
+sequence	uint32	8192	reverse_scan	std::vector	0.1509
+sequence	uint32	8192	reverse_scan	std::deque	0.4666
+sequence	uint32	8192	reverse_scan	std::list	1.2297
+sequence	uint32	8192	scan	MaoTL chunks	0.1033
+fenwick	uint64	8192	encode	MaoTL Fenwick	0.1517
+fenwick	uint64	8192	encode	std::partial_sum	0.3207
+fenwick	uint64	8192	decode	MaoTL Fenwick	0.1544
+fenwick	uint64	8192	decode	std::adjacent_difference	0.3263
+fenwick	uint64	8192	query	MaoTL Fenwick	3.3218
+fenwick	uint64	8192	query	std::vector prefix	0.3328
+fenwick	uint64	8192	get	MaoTL Fenwick	1.5935
+fenwick	uint64	8192	get	std::vector prefix	0.4427
+fenwick	uint64	8192	lower	MaoTL Fenwick	49.9321
+fenwick	uint64	8192	lower	std::lower_bound on prefix	64.0785
+fenwick	uint64	8192	upper	MaoTL Fenwick	49.7633
+fenwick	uint64	8192	upper	std::upper_bound on prefix	67.6011
+fenwick	uint64	8192	update_query	MaoTL Fenwick	10.6145
+fenwick	uint64	8192	update_query	std::vector prefix	668.8030
+sequence	uint32	65536	bulk	MaoTL list	0.3572
+sequence	uint32	65536	bulk	std::vector	0.0563
+sequence	uint32	65536	bulk	std::deque	0.1280
+sequence	uint32	65536	bulk	std::list	10.0589
+sequence	uint32	65536	append	MaoTL list	34.0068
+sequence	uint32	65536	append	std::vector	0.5543
+sequence	uint32	65536	append	std::deque	0.5231
+sequence	uint32	65536	append	std::list	8.8277
+sequence	uint32	65536	read	MaoTL list	19.9106
+sequence	uint32	65536	read	std::vector	0.5283
+sequence	uint32	65536	read	std::deque	2.0400
+sequence	uint32	65536	read	std::list	19990.5742
+sequence	uint32	65536	edit	MaoTL list	113.1094
+sequence	uint32	65536	edit	std::vector	2724.7788
+sequence	uint32	65536	edit	std::deque	4673.9458
+sequence	uint32	65536	edit	std::list	20011.1157
+sequence	uint32	65536	read_range64	MaoTL list	31.4902
+sequence	uint32	65536	read_range64	std::vector	6.3008
+sequence	uint32	65536	read_range64	std::deque	54.1846
+sequence	uint32	65536	read_range64	std::list	20099.2803
+sequence	uint32	65536	write_range64	MaoTL list	27.8701
+sequence	uint32	65536	write_range64	std::vector	4.9561
+sequence	uint32	65536	write_range64	std::deque	9.6470
+sequence	uint32	65536	write_range64	std::list	20079.0615
+sequence	uint32	65536	scan	MaoTL list	0.3831
+sequence	uint32	65536	scan	std::vector	0.1524
+sequence	uint32	65536	scan	std::deque	0.3096
+sequence	uint32	65536	scan	std::list	1.2279
+sequence	uint32	65536	reverse_scan	MaoTL list	1.0329
+sequence	uint32	65536	reverse_scan	std::vector	0.1521
+sequence	uint32	65536	reverse_scan	std::deque	0.4059
+sequence	uint32	65536	reverse_scan	std::list	1.2314
+sequence	uint32	65536	scan	MaoTL chunks	0.1016
+fenwick	uint64	65536	encode	MaoTL Fenwick	0.1642
+fenwick	uint64	65536	encode	std::partial_sum	0.3167
+fenwick	uint64	65536	decode	MaoTL Fenwick	0.1549
+fenwick	uint64	65536	decode	std::adjacent_difference	0.3378
+fenwick	uint64	65536	query	MaoTL Fenwick	5.8887
+fenwick	uint64	65536	query	std::vector prefix	0.4011
+fenwick	uint64	65536	get	MaoTL Fenwick	1.2743
+fenwick	uint64	65536	get	std::vector prefix	0.5137
+fenwick	uint64	65536	lower	MaoTL Fenwick	81.6973
+fenwick	uint64	65536	lower	std::lower_bound on prefix	98.0308
+fenwick	uint64	65536	upper	MaoTL Fenwick	81.2559
+fenwick	uint64	65536	upper	std::upper_bound on prefix	100.2064
+fenwick	uint64	65536	update_query	MaoTL Fenwick	57.5807
+fenwick	uint64	65536	update_query	std::vector prefix	5058.0909
+lowbit	uint64	65536	random	MaoTL lowbit	0.2785
+lowbit	uint64	65536	random	std::countr_zero and shift	0.6108
+elements	uint32	16	copy	MaoTL	0.1535
+elements	uint32	16	copy	std::copy_n	0.1728
+elements	uint32	16	move	MaoTL	0.1538
+elements	uint32	16	move	std::move	0.1545
+elements	uint32	16	shift_left	MaoTL	0.1529
+elements	uint32	16	shift_left	std::move	0.1529
+elements	uint32	16	shift_right	MaoTL	0.1529
+elements	uint32	16	shift_right	std::move_backward	0.1529
+elements	uint32	1024	copy	MaoTL	0.0557
+elements	uint32	1024	copy	std::copy_n	0.0560
+elements	uint32	1024	move	MaoTL	0.0552
+elements	uint32	1024	move	std::move	0.0553
+elements	uint32	1024	shift_left	MaoTL	0.0462
+elements	uint32	1024	shift_left	std::move	0.0460
+elements	uint32	1024	shift_right	MaoTL	0.0526
+elements	uint32	1024	shift_right	std::move_backward	0.0525
+elements	uint32	65536	copy	MaoTL	0.0510
+elements	uint32	65536	copy	std::copy_n	0.0517
+elements	uint32	65536	move	MaoTL	0.0514
+elements	uint32	65536	move	std::move	0.0513
+elements	uint32	65536	shift_left	MaoTL	0.0411
+elements	uint32	65536	shift_left	std::move	0.0409
+elements	uint32	65536	shift_right	MaoTL	0.0438
+elements	uint32	65536	shift_right	std::move_backward	0.0438
+pool	uint64	8192	warm_reuse	MaoTL object_pool	1.9235
+pool	uint64	8192	warm_reuse	std::pmr::unsynchronized_pool_resource	17.3915

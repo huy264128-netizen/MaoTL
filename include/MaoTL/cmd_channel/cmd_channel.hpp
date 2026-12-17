@@ -112,13 +112,14 @@ namespace maotl {
     void recieve_all(Args... args) {
       while (true) {
         if (receiver_pos == receiver_buffer.size()) {
+          // Return the drained buffer's capacity to the ring slot for reuse.
+          receiver_buffer.clear();
+          receiver_pos = 0;
           std::lock_guard lock(queue_mutex);
           if (queue_size == 0) {
             return;
           }
-          receiver_buffer = std::move(circle_queue[head]);
-          circle_queue[head].clear();
-          receiver_pos = 0;
+          receiver_buffer.swap(circle_queue[head]);
           head = (head + 1) % total_size;
           --queue_size;
         }

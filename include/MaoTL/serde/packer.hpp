@@ -1,17 +1,41 @@
 #pragma once
 #include "MaoTL/serde/packconcepts.hpp"
-#include <cassert>
 #include <concepts>
 #include <cstddef>
-#include <cstdint>
 #include <cstring>
 #include <limits>
 #include <meta>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <vector>
 namespace maotl {
+  namespace detail {
+    inline serde_length_type serde_wire_count(std::size_t count) {
+      if (count > std::numeric_limits<serde_length_type>::max()) {
+        throw std::length_error("serde: element count exceeds uint64_t");
+      }
+      return static_cast<serde_length_type>(count);
+    }
+
+    inline std::vector<std::byte> pack_serde_bytes(const void *data,
+                                                  serde_length_type count,
+                                                  std::size_t element_size) {
+      std::vector<std::byte> result;
+      if (result.max_size() < sizeof(count) ||
+          count > (result.max_size() - sizeof(count)) / element_size) {
+        throw std::length_error("serde: packed data exceeds max_size");
+      }
+      const std::size_t bytes = static_cast<std::size_t>(count) * element_size;
+      result.resize(sizeof(count) + bytes);
+      std::memcpy(result.data(), &count, sizeof(count));
+      if (bytes != 0) {
+        std::memcpy(result.data() + sizeof(count), data, bytes);
+      }
+      return result;
+    }
+  } // namespace detail
 
   template <typename T>
   [[nodiscard]] std::vector<std::byte> packer(const T &obj) { // 通用的处理部分
@@ -30,7 +54,6 @@ namespace maotl {
       return result;
     } else if constexpr (is_std_vector_v<Type> ||
                          is_std_span_v<Type>) { // vector/span 统一按 span 处理
-      std::vector<std::byte> result;
       using elementType = std::remove_cv_t<typename Type::value_type>;
       static_assert(!(is_std_vector_v<Type> && std::same_as<elementType, bool>),
                     "std::vector<bool> is not supported!");
@@ -41,38 +64,20 @@ namespace maotl {
           "this program do not support any pointers!"); // 指针不应该被序列化
                                                         // 含有指针的类不可序列化
       std::span<const elementType> sp{obj};
-      assert(sp.size() <= std::numeric_limits<uint32_t>::max());
-      uint32_t size = static_cast<uint32_t>(sp.size());
-      if (size == 0) {
-        result.resize(sizeof(size));
-        std::memcpy(result.data(), &size, sizeof(size));
-      } else if constexpr (std::is_fundamental_v<elementType> ||
-                           std::is_enum_v<elementType>) {
-        result.resize(sizeof(size) + sizeof(elementType) * sp.size());
-        std::memcpy(result.data(), &size, sizeof(size));
-        std::memcpy(result.data() + sizeof(size), sp.data(),
-                    sizeof(elementType) * sp.size());
+      const auto size = detail::serde_wire_count(sp.size());
+      if constexpr (std::is_fundamental_v<elementType> ||
+                    std::is_enum_v<elementType>) {
+        return detail::pack_serde_bytes(sp.data(), size, sizeof(elementType));
       } else {
-        result.resize(sizeof(size));
-        std::memcpy(result.data(), &size, sizeof(size));
+        auto result = packer(size);
         for (const auto &i : sp) {
           result.append_range(packer(i));
         }
-      }
-      return result;
-    } else if constexpr (std::same_as<Type, std::string>) { // string的处理
-      const std::string &str = obj;
-      uint32_t size = static_cast<uint32_t>(str.size());
-      assert(obj.size() <= std::numeric_limits<uint32_t>::max());
-      std::vector<std::byte> result;
-      result.resize(sizeof(size) + size * sizeof(char));
-      std::memcpy(result.data(), &size, sizeof(size));
-      if (size == 0) {
         return result;
       }
-      std::memcpy(result.data() + sizeof(size), str.data(),
-                  size * sizeof(char));
-      return result;
+    } else if constexpr (std::same_as<Type, std::string>) { // string的处理
+      return detail::pack_serde_bytes(
+          obj.data(), detail::serde_wire_count(obj.size()), sizeof(char));
     }
 
     else if constexpr (packable<Type>) { // 自己实现了就自己玩去

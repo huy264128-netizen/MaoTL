@@ -65,6 +65,11 @@ int main() {
 
 连续打包多个对象时，可将返回的 `next_pos` 作为 `start` 参数依次传入 `maotl::unpacker<T>(bytes, start)`。
 
+- 字符串、`vector` 和 `span` 使用 8 字节 `uint64_t` 长度前缀。
+- `packer` 在长度超过 `uint64_t` 表示范围，或输出超过字节容器容量时抛出 `std::length_error`。
+- `unpacker` 在起始偏移越界、输入截断或自定义解包返回的偏移超出 `[start, bytes.size()]` 时抛出 `std::out_of_range`。解包结果超过容器容量时抛出 `std::length_error`。零字节对象可从输入末尾解包。
+- 自定义 `unpack` 负责检查自身的读操作。零字节编码的元素数量无法由剩余输入字节数约束，处理不可信输入时可由调用方施加资源限制。
+
 ### 2. `fenwick`：0-indexed 树状数组（Fenwick Tree）
 
 `maotl::fenwick` 支持单点更新、前缀和查询和按前缀和查找，接口均支持 `constexpr`。

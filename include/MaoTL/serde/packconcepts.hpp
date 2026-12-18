@@ -1,10 +1,15 @@
 #pragma once
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <utility>
 #include <vector>
 namespace maotl {
+  namespace detail {
+    using serde_length_type = std::uint64_t;
+  }
+
   template <typename T>
   concept packable =
       requires(const T t, std::span<const std::byte> data, std::size_t start) {

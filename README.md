@@ -9,6 +9,9 @@ MaoTL 是一个面向 C++26 的模板库，公开接口位于 `maotl` 命名空�
 - `maotl::cmd_channel` 在一个发送线程和一个接收线程之间批量交接命令。发送端使用 `addto_buffer()` 和 `send_buffer()`，也可用 `make_cmd_struct()` 向公开的 `sender_buffer` 添加记录。接收端调用 `recieve_all()`。
 - `maotl::class_wrapper` 提供基于反射的类包装，`maotl::thread_lock_wrapper` 为包装后的方法调用加锁。
 
+- [原子位容器](docs/atomic-bitset.md)提供固定、动态长度位图和原子查找占位。
+- [网络模块](docs/network.md)提供线程局部 Block 内存池、按块收发、自动封包和零拷贝拆包。
+
 ## 一些项目内的约定
 
 命名空间一概使用`::maotl`

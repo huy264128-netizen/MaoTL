@@ -1,3 +1,5 @@
+#include "test_suites.hpp"
+
 #include "MaoTL/cmd_channel/cmd_channel.hpp"
 #include "MaoTL/collision/bvh2d.hpp"
 #include "MaoTL/collision/gettoi.hpp"
@@ -1476,6 +1478,8 @@ int main() {
   test_reflection_method_replacement();
   test_reflection_bindings();
   test_dynamic_reflection_updates();
+  maotl_tests::atomic_bits();
+  maotl_tests::network();
 
   std::cout << "\nAll tests passed!\n";
   return 0;

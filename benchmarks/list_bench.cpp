@@ -740,11 +740,11 @@ namespace {
     std::cout << "-----------------------------+---------+-------+---------+---"
                  "------+-----\n";
 
-    bench_runner<maotl::list<std::uint32_t, 128, std::uint32_t>>(
+    bench_runner<maotl::list<std::uint32_t, 128, std::uint32_t, 128>>(
         "list<128, u32>", ins_pos, read_pos, mix_pos, local_pos);
-    bench_runner<maotl::list<std::uint32_t, 256, std::uint32_t>>(
+    bench_runner<maotl::list<std::uint32_t, 256, std::uint32_t, 256>>(
         "list<256, u32>", ins_pos, read_pos, mix_pos, local_pos);
-    bench_runner<maotl::list<std::uint32_t, 512, std::uint32_t>>(
+    bench_runner<maotl::list<std::uint32_t, 512, std::uint32_t, 512>>(
         "list<512, u32>", ins_pos, read_pos, mix_pos, local_pos);
     bench_runner<SimdBPlusSeq<std::uint32_t, 128>>(
         "SimdBPlus<128, AVX2>", ins_pos, read_pos, mix_pos, local_pos);

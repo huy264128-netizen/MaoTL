@@ -12,7 +12,7 @@
 
 ## 动态序列
 
-MaoTL 和 Sparque 都从整数下标开始，Sparque 通过 `nth(i)` 完成插删定位，定位时间计入耗时。MaoTL 的默认配置是 128 元素叶块、128 路内部节点和 `size_t` 下标，其余 MaoTL 配置使用 32 位下标。Sparque 对 `uint32_t` 的默认配置是 256 元素叶块和 16 路内部节点。[固定版本的 Sparque 源码](https://github.com/gaujay/indivi_collection/blob/692d2b8b5a6bb3dcd1ce89c9d48c97241acfed9e/src/indivi/sparque.h)
+MaoTL 和 Sparque 都从整数下标开始，Sparque 通过 `nth(i)` 完成插删定位，定位时间计入耗时。本次测试时 MaoTL 的默认配置（原始数据中的 `MaoTL default`）为 128 元素叶块、128 路内部节点和 `size_t` 下标，其余 MaoTL 配置使用 32 位下标。Sparque 对 `uint32_t` 的默认配置是 256 元素叶块和 16 路内部节点。[固定版本的 Sparque 源码](https://github.com/gaujay/indivi_collection/blob/692d2b8b5a6bb3dcd1ce89c9d48c97241acfed9e/src/indivi/sparque.h)
 
 在顺序批量构建后，依次测随机读、随机编辑、局部编辑、随机插入和正向遍历。每个按位置负载执行 65,536 次。编辑从给定下标删除后插回原值，局部位置来自四处固定热点。随机插入发生在已构建的序列上。下表全部为速度倍率，配置按「叶块容量 / 内部扇出」表示。
 

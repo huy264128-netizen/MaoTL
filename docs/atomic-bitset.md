@@ -1,6 +1,6 @@
 # 原子位容器
 
-[返回项目首页](../README.md)
+[返回文档首页](README.md)
 
 MaoTL 提供固定长度的 `atomic_bitset<N>` 和动态长度的 `atomic_dynamic_bitset`。两者使用 64 位原子整数压缩存储，每个存储字容纳 64 个布尔值，支持多线程共享位标记。
 

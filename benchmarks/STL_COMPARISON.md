@@ -219,7 +219,7 @@ taskset -c 4 /tmp/maotl-stl-bench > /tmp/maotl-stl.tsv
 
 ## 动态序列
 
-对比 `maotl::list<uint32_t, 128, uint32_t>`、`std::vector`、`std::deque` 和 `std::list`。批量构建、尾插和遍历以 ns/元素计，其他操作以 ns/次计。编辑的一次操作包含删除和插回，范围读写的一次操作包含 64 个连续元素。批量构建包含分配，尾插从空容器开始，`vector` 未预留容量。
+对比 `maotl::list<uint32_t, 128, uint32_t, 128>`、`std::vector`、`std::deque` 和 `std::list`。批量构建、尾插和遍历以 ns/元素计，其他操作以 ns/次计。编辑的一次操作包含删除和插回，范围读写的一次操作包含 64 个连续元素。批量构建包含分配，尾插从空容器开始，`vector` 未预留容量。
 
 随机访问、编辑和范围读写都从整数下标开始。`std::list` 从最近的端点寻找下标，已持有迭代器时的修改性能属于另一种用法。MaoTL 分块遍历以 `for_each_chunk` 访问连续叶片，仅在正向遍历列出。构建完成后的随机访问和遍历计时排除构建费用。
 

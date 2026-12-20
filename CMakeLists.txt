@@ -38,8 +38,14 @@ if(PROJECT_IS_TOP_LEVEL)
 
     add_executable(MaoTL_test
         tests/main.cpp
-        tests/atomic_bitset.cpp
+        tests/collision.cpp
+        tests/serde.cpp
+        tests/list.cpp
+        tests/list_ranges.cpp
+        tests/cmd_channel.cpp
+        tests/dynamic_reflection.cpp
         tests/network.cpp
+        tests/atomic_bitset.cpp
     )
     target_link_libraries(MaoTL_test PRIVATE MaoTL::MaoTL)
     target_compile_options(MaoTL_test PRIVATE

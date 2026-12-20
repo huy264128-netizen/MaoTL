@@ -170,6 +170,7 @@ namespace {
               U64(n) * (n - 1) / 2 + U64(query_count) * (query_count - 1) / 2);
       return result;
     };
+    // Keep the historical default (128/128, size_t) and its TSV label.
     report("list", n, sizeof(U32),
            std::array{"build", "read", "edit", "local_edit", "insert", "scan"},
            std::array{"MaoTL leaf128 node16", "Sparque leaf128 node16",

@@ -6,11 +6,16 @@
 #include <cstddef>
 #include <span>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace maotl {
   // Static tree over a snapshot of the input boxes.
   template <detail::vec2_scalar T> class BVH2D {
+  public:
+    using index_pair = std::pair<std::size_t, std::size_t>;
+
+  private:
     struct Entry {
       AABB2D<T> bounds;
       std::size_t input_index;
@@ -70,6 +75,42 @@ namespace maotl {
       query(node.right, bounds, hits);
     }
 
+    void collect_pairs(std::size_t i, const BVH2D &other, std::size_t j,
+                       std::vector<index_pair> &hits) const {
+      const auto &a = nodes_[i];
+      const auto &b = other.nodes_[j];
+      if (this == &other && i == j) {
+        // A diagonal node pair only needs one of the two mirrored branches.
+        if (a.right != 0) {
+          collect_pairs(a.left, other, a.left, hits);
+          collect_pairs(a.left, other, a.right, hits);
+          collect_pairs(a.right, other, a.right, hits);
+        }
+        return;
+      }
+      if (!a.bounds.intersects(b.bounds)) {
+        return;
+      }
+      if (a.right == 0 && b.right == 0) {
+        if (this == &other && a.input_index > b.input_index) {
+          hits.emplace_back(b.input_index, a.input_index);
+        } else {
+          hits.emplace_back(a.input_index, b.input_index);
+        }
+      } else if (a.right == 0) {
+        collect_pairs(i, other, b.left, hits);
+        collect_pairs(i, other, b.right, hits);
+      } else if (b.right == 0) {
+        collect_pairs(a.left, other, j, hits);
+        collect_pairs(a.right, other, j, hits);
+      } else {
+        collect_pairs(a.left, other, b.left, hits);
+        collect_pairs(a.left, other, b.right, hits);
+        collect_pairs(a.right, other, b.left, hits);
+        collect_pairs(a.right, other, b.right, hits);
+      }
+    }
+
   public:
     BVH2D() = default;
 
@@ -109,6 +150,21 @@ namespace maotl {
         query(0, bounds, hits);
       }
       return hits;
+    }
+
+    // Each pair indexes the original inputs of this tree and other, respectively.
+    // Passing the same tree is equivalent to query_pairs(). Order is unspecified.
+    [[nodiscard]] std::vector<index_pair> query_pairs(const BVH2D &other) const {
+      std::vector<index_pair> hits;
+      if (!empty() && !other.empty()) {
+        collect_pairs(0, other, 0, hits);
+      }
+      return hits;
+    }
+
+    // Report each overlapping pair within this tree once, with first < second.
+    [[nodiscard]] std::vector<index_pair> query_pairs() const {
+      return query_pairs(*this);
     }
   };
 } // namespace maotl

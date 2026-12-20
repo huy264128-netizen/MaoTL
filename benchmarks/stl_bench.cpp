@@ -221,7 +221,7 @@ namespace {
     }
   }
 
-  using MaoList = maotl::list<U32, 128, U32>;
+  using MaoList = maotl::list<U32, 128, U32, 128>;
 
   auto nth(auto &sequence, std::size_t i) {
     if constexpr (requires { sequence.begin() + i; }) {

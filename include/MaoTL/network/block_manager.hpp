@@ -12,6 +12,7 @@
 #include <span>
 #include <stdexcept>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -23,29 +24,37 @@ namespace maotl::network {
     friend bool operator==(block_id, block_id) = default;
   };
 
-  class block_handle;
-  class packet;
-  class packet_allocator;
+  inline constexpr std::size_t default_block_size = 4096;
+
+  template <std::size_t BlockSize> class basic_block_handle;
+  template <std::size_t BlockSize> class basic_packet;
+  template <std::size_t BlockSize> class basic_packet_allocator;
   namespace detail {
-    class stream_buffer;
+    template <std::size_t BlockSize> class basic_stream_buffer;
   }
 
-  class block_manager : public std::enable_shared_from_this<block_manager> {
+  template <std::size_t BlockSize>
+  class basic_block_manager
+      : public std::enable_shared_from_this<basic_block_manager<BlockSize>> {
   public:
-    static constexpr std::size_t block_size = 4096;
+    static constexpr std::size_t block_size = BlockSize;
     static constexpr std::size_t blocks_per_pool = 256;
+    static_assert(BlockSize > 0 &&
+                  BlockSize < std::numeric_limits<std::uint32_t>::max());
+    static_assert(BlockSize <=
+                  std::numeric_limits<std::size_t>::max() / blocks_per_pool);
 
-    static std::shared_ptr<block_manager> create() {
-      return std::shared_ptr<block_manager>(new block_manager);
+    static std::shared_ptr<basic_block_manager> create() {
+      return std::shared_ptr<basic_block_manager>(new basic_block_manager);
     }
 
-    static std::shared_ptr<block_manager> local() {
+    static std::shared_ptr<basic_block_manager> local() {
       thread_local auto manager = create();
       return manager;
     }
 
-    [[nodiscard]] block_handle allocate();
-    [[nodiscard]] block_handle allocate(block_id previous);
+    [[nodiscard]] basic_block_handle<BlockSize> allocate();
+    [[nodiscard]] basic_block_handle<BlockSize> allocate(block_id previous);
 
     std::size_t pool_count() const {
       check_owner();
@@ -53,10 +62,19 @@ namespace maotl::network {
     }
 
   private:
-    friend class block_handle;
-    friend class packet;
-    friend class packet_allocator;
-    friend class detail::stream_buffer;
+    friend class basic_block_handle<BlockSize>;
+    friend class basic_packet<BlockSize>;
+    friend class basic_packet_allocator<BlockSize>;
+    friend class detail::basic_stream_buffer<BlockSize>;
+
+    using reference_count_type =
+        std::conditional_t<(BlockSize <
+                            std::numeric_limits<std::uint16_t>::max()),
+                           std::uint16_t, std::uint32_t>;
+    using offset_type =
+        std::conditional_t<(BlockSize - 1 <=
+                            std::numeric_limits<std::uint16_t>::max()),
+                           std::uint16_t, std::uint32_t>;
 
     struct block;
     struct pool;
@@ -72,13 +90,13 @@ namespace maotl::network {
       block_id id;
       // Owned by the stream or the packet crossing this boundary.
       block_owner next;
-      std::atomic<std::uint16_t> refs{0};
+      std::atomic<reference_count_type> refs{0};
       std::array<std::byte, block_size> data;
 
       block_owner retain() noexcept {
         // At most one packet per byte plus the stream's reference.
         static_assert(block_size + 1 <=
-                      std::numeric_limits<std::uint16_t>::max());
+                      std::numeric_limits<reference_count_type>::max());
         refs.fetch_add(1, std::memory_order_relaxed);
         return block_owner(this);
       }
@@ -102,9 +120,9 @@ namespace maotl::network {
     std::vector<std::unique_ptr<pool>> pools_;
     atomic_dynamic_bitset full_;
 
-    block_manager() = default;
-    block_manager(const block_manager &) = delete;
-    block_manager &operator=(const block_manager &) = delete;
+    basic_block_manager() = default;
+    basic_block_manager(const basic_block_manager &) = delete;
+    basic_block_manager &operator=(const basic_block_manager &) = delete;
 
     void check_owner() const {
       if (std::this_thread::get_id() != owner_)
@@ -178,8 +196,9 @@ namespace maotl::network {
     }
   };
 
-  inline void
-  block_manager::release_block::operator()(block *item) const noexcept {
+  template <std::size_t BlockSize>
+  inline void basic_block_manager<BlockSize>::release_block::operator()(
+      block *item) const noexcept {
     if (item->refs.fetch_sub(1, std::memory_order_acq_rel) == 1) {
       assert(!item->next);
       item->parent->occupied.reset(item->id.index);
@@ -187,20 +206,21 @@ namespace maotl::network {
   }
 
   // Standalone allocations can outlive the caller's manager reference.
-  class block_handle {
-    friend class block_manager;
+  template <std::size_t BlockSize> class basic_block_handle {
+    friend class basic_block_manager<BlockSize>;
+    using manager_type = basic_block_manager<BlockSize>;
 
-    std::shared_ptr<block_manager> manager_;
-    block_manager::block_owner owner_;
+    std::shared_ptr<manager_type> manager_;
+    typename manager_type::block_owner owner_;
 
-    block_handle(std::shared_ptr<block_manager> manager,
-                 block_manager::block_owner owner) noexcept
+    basic_block_handle(std::shared_ptr<manager_type> manager,
+                       typename manager_type::block_owner owner) noexcept
         : manager_(std::move(manager)), owner_(std::move(owner)) {}
 
   public:
-    block_handle() = default;
-    block_handle(block_handle &&) noexcept = default;
-    block_handle &operator=(block_handle &&other) noexcept {
+    basic_block_handle() = default;
+    basic_block_handle(basic_block_handle &&) noexcept = default;
+    basic_block_handle &operator=(basic_block_handle &&other) noexcept {
       if (this != &other) {
         owner_ = std::move(other.owner_);
         manager_ = std::move(other.manager_);
@@ -228,15 +248,23 @@ namespace maotl::network {
     }
   };
 
-  inline block_handle block_manager::allocate(block_id previous) {
+  template <std::size_t BlockSize>
+  inline basic_block_handle<BlockSize>
+  basic_block_manager<BlockSize>::allocate(block_id previous) {
     check_owner();
-    return block_handle(shared_from_this(), acquire(previous));
+    return basic_block_handle<BlockSize>(this->shared_from_this(),
+                                         acquire(previous));
   }
 
-  inline block_handle block_manager::allocate() {
+  template <std::size_t BlockSize>
+  inline basic_block_handle<BlockSize>
+  basic_block_manager<BlockSize>::allocate() {
     check_owner();
-    block_handle owner(shared_from_this(), acquire(previous_));
+    basic_block_handle<BlockSize> owner(this->shared_from_this(),
+                                        acquire(previous_));
     previous_ = owner.id();
     return owner;
   }
+  using block_manager = basic_block_manager<default_block_size>;
+  using block_handle = basic_block_handle<default_block_size>;
 } // namespace maotl::network

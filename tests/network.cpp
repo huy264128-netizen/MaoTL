@@ -316,8 +316,6 @@ namespace {
           remaining -= destination.size();
           sent += destination.size();
         }
-        if (sent == 5000)
-          break;
       }
       output.consume(sent);
     }
@@ -456,6 +454,87 @@ namespace {
     }
   }
 
+  template <std::size_t SendSize, std::size_t ReceiveSize>
+  void variable_block_streams() {
+    std::shared_ptr<basic_block_manager<SendSize>> send_manager =
+        basic_block_manager<SendSize>::create();
+    std::shared_ptr<basic_block_manager<ReceiveSize>> receive_manager =
+        basic_block_manager<ReceiveSize>::create();
+    basic_sender<SendSize> output(send_manager);
+    basic_reader<ReceiveSize> input(receive_manager);
+    basic_block_handle<ReceiveSize> block = receive_manager->allocate();
+    assert(block.bytes().size() == ReceiveSize);
+    block.reset();
+
+    const std::array lengths{ReceiveSize - 2 - packet_header_size,
+                             ReceiveSize + 7, std::size_t{0}};
+    for (std::size_t length : lengths) {
+      std::vector<std::byte> payload(length, std::byte{42});
+      output.enqueue(payload);
+    }
+    std::array<asio::const_buffer, 64> storage;
+    while (!output.empty()) {
+      std::size_t sent = 0;
+      for (asio::const_buffer buffer : output.buffers(storage)) {
+        std::size_t remaining = buffer.size();
+        const std::byte *data = static_cast<const std::byte *>(buffer.data());
+        while (remaining != 0) {
+          std::span<std::byte> destination =
+              input.prepare((std::min)(remaining, std::size_t{8191}));
+          std::copy_n(data, destination.size(), destination.data());
+          input.commit(destination.size());
+          data += destination.size();
+          remaining -= destination.size();
+          sent += destination.size();
+        }
+      }
+      output.consume(sent);
+    }
+    assert(input.packet_count() == lengths.size());
+    for (std::size_t length : lengths) {
+      std::optional<basic_packet<ReceiveSize>> packet = input.pop_packet();
+      assert(packet && packet->size_bytes() == length + packet_header_size);
+      std::size_t skipped = 0;
+      for (std::span<std::byte> segment : *packet) {
+        std::size_t header =
+            (std::min)(segment.size(), packet_header_size - skipped);
+        skipped += header;
+        assert(std::ranges::all_of(segment.subspan(header), [](std::byte byte) {
+          return byte == std::byte{42};
+        }));
+      }
+    }
+    assert(input.empty() && !input.pop_packet());
+  }
+
+  void large_block_offsets_and_refs() {
+    constexpr std::size_t size = 131072;
+    auto manager = basic_block_manager<size>::create();
+    basic_packet_allocator<size> writer(manager);
+    auto prefix = writer.allocate(70000);
+    auto crossed = writer.allocate(size);
+    assert(crossed.offset() == 70000);
+    assert((*crossed.begin()).size() == size - 70000);
+    assert((*std::next(crossed.begin())).size() == 70000);
+    auto next = writer.allocate(1);
+    assert(next.offset() == 70000);
+
+    constexpr std::size_t reference_size = 65536;
+    auto reference_manager = basic_block_manager<reference_size>::create();
+    basic_packet_allocator<reference_size> small(reference_manager);
+    std::vector<basic_packet<reference_size>> packets;
+    packets.reserve(reference_size);
+    for (std::size_t i = 0; i < reference_size; ++i) {
+      packets.push_back(small.allocate(1));
+      assert(packets.back().offset() == i);
+      assert(packets.back().first_block() == packets.front().first_block());
+    }
+    std::jthread receiver([&] { packets.clear(); });
+    receiver.join();
+    auto reused = reference_manager->allocate({});
+    assert(reused.id().index == 0);
+  }
+
   void automatic_packet_queue() {
     constexpr std::array little_endian{std::byte{4}, std::byte{3}, std::byte{2},
                                        std::byte{1}};
@@ -510,5 +589,9 @@ void maotl_tests::network() {
   prepared_boundary();
   stream_remote_release();
   automatic_packet_queue();
+  variable_block_streams<4096, 65536>();
+  variable_block_streams<65536, 4096>();
+  variable_block_streams<16384, 131072>();
+  large_block_offsets_and_refs();
   std::cout << "[PASS] network block pools and segmented packets\n";
 }

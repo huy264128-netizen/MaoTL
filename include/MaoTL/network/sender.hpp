@@ -7,7 +7,9 @@
 
 namespace maotl::network {
   // A connection's outgoing byte stream. Only committed bytes are sent.
-  class sender : private detail::stream_buffer {
+  template <std::size_t BlockSize>
+  class basic_sender : private detail::basic_stream_buffer<BlockSize> {
+    using stream_buffer = detail::basic_stream_buffer<BlockSize>;
     bool writing_ = false;
 
     struct write_guard {
@@ -35,14 +37,14 @@ namespace maotl::network {
         throw std::length_error("invalid packet size");
       const auto header =
           encode_packet_size(packet_header_size + payload.size());
-      append(header, payload);
+      this->append(header, payload);
     }
 
     // Each descriptor covers the valid bytes of exactly one block.
     std::span<asio::const_buffer>
     buffers(std::span<asio::const_buffer> output) const {
       std::size_t count = 0;
-      visit([&](std::span<const std::byte> part) {
+      this->visit([&](std::span<const std::byte> part) {
         if (count == output.size())
           return false;
         output[count++] = asio::const_buffer(part.data(), part.size());
@@ -65,7 +67,7 @@ namespace maotl::network {
 
     template <stream_socket Socket>
     std::size_t write_some(Socket &socket, asio::error_code &error) {
-      check_owner();
+      this->check_owner();
       write_guard guard(writing_);
       if (empty()) {
         error.clear();
@@ -80,7 +82,7 @@ namespace maotl::network {
     template <stream_socket Socket>
     asio::awaitable<std::size_t> async_write_some(Socket &socket,
                                                   asio::error_code &error) {
-      check_owner();
+      this->check_owner();
       write_guard guard(writing_);
       if (empty()) {
         error.clear();
@@ -93,4 +95,5 @@ namespace maotl::network {
       co_return count;
     }
   };
+  using sender = basic_sender<default_block_size>;
 } // namespace maotl::network

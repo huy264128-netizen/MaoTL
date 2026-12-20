@@ -8,8 +8,10 @@
 
 namespace maotl::network {
   // A connection's incoming byte stream and completed packet queue.
-  class reader : private detail::stream_buffer {
-    std::deque<packet> packets_;
+  template <std::size_t BlockSize>
+  class basic_reader : private detail::basic_stream_buffer<BlockSize> {
+    using stream_buffer = detail::basic_stream_buffer<BlockSize>;
+    std::deque<basic_packet<BlockSize>> packets_;
     std::size_t next_length_ = 0;
 
     void parse_ready() {
@@ -20,7 +22,8 @@ namespace maotl::network {
           const auto first = front();
           packet_size_type length;
           if (first.size() >= packet_header_size) {
-            length = decode_packet_size(first.first<packet_header_size>());
+            length =
+                decode_packet_size(first.template first<packet_header_size>());
           } else {
             alignas(packet_size_type) std::array<std::byte, packet_header_size>
                 header;
@@ -36,7 +39,7 @@ namespace maotl::network {
 
         // Allocate queue storage before transferring any stream ownership.
         packets_.emplace_back();
-        packets_.back() = std::move(*extract(next_length_));
+        packets_.back() = std::move(*this->extract(next_length_));
         next_length_ = 0;
       }
     }
@@ -61,8 +64,8 @@ namespace maotl::network {
 
     std::size_t packet_count() const noexcept { return packets_.size(); }
 
-    [[nodiscard]] std::optional<packet> pop_packet() {
-      check_owner();
+    [[nodiscard]] std::optional<basic_packet<BlockSize>> pop_packet() {
+      this->check_owner();
       if (packets_.empty())
         return std::nullopt;
       auto result = std::move(packets_.front());
@@ -76,7 +79,7 @@ namespace maotl::network {
         return false;
       if (output.empty())
         return true;
-      visit([&](std::span<const std::byte> part) {
+      this->visit([&](std::span<const std::byte> part) {
         const auto count = (std::min)(output.size(), part.size());
         std::copy_n(part.begin(), count, output.begin());
         output = output.subspan(count);
@@ -87,7 +90,7 @@ namespace maotl::network {
 
     template <stream_socket Socket>
     std::size_t read_some(Socket &socket, asio::error_code &error,
-                          std::size_t limit = block_manager::block_size) {
+                          std::size_t limit = BlockSize) {
       auto input = prepare(limit);
       if (input.empty()) {
         error.clear();
@@ -108,7 +111,7 @@ namespace maotl::network {
     template <stream_socket Socket>
     asio::awaitable<std::size_t>
     async_read_some(Socket &socket, asio::error_code &error,
-                    std::size_t limit = block_manager::block_size) {
+                    std::size_t limit = BlockSize) {
       auto input = prepare(limit);
       if (input.empty()) {
         error.clear();
@@ -127,4 +130,5 @@ namespace maotl::network {
       co_return count;
     }
   };
+  using reader = basic_reader<default_block_size>;
 } // namespace maotl::network

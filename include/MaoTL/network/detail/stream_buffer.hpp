@@ -6,19 +6,22 @@
 namespace maotl::network::detail {
   // A single-threaded byte stream. Links belong to the unread prefix until
   // they are transferred to a packet or detached during consumption.
-  class stream_buffer {
-    static constexpr auto capacity = block_manager::block_size;
+  template <std::size_t BlockSize> class basic_stream_buffer {
+    using manager_type = basic_block_manager<BlockSize>;
+    using offset_type = typename manager_type::offset_type;
+    static constexpr auto capacity = manager_type::block_size;
 
-    std::shared_ptr<block_manager> manager_;
-    block_manager::block_owner head_;
-    block_manager::block *tail_ = nullptr;
+    std::shared_ptr<manager_type> manager_;
+    typename manager_type::block_owner head_;
+    typename manager_type::block *tail_ = nullptr;
     block_id previous_;
     std::size_t size_ = 0;
     std::size_t head_offset_ = 0;
     std::size_t tail_offset_ = 0;
     std::size_t prepared_ = 0;
 
-    static void release_chain(block_manager::block_owner &head) noexcept {
+    static void
+    release_chain(typename manager_type::block_owner &head) noexcept {
       while (head) {
         auto next = std::move(head->next);
         head = std::move(next);
@@ -94,12 +97,12 @@ namespace maotl::network::detail {
 
     // The last block can still contain unread bytes or a prepared input span.
     // Transfer only the links crossed by the packet.
-    std::optional<packet> extract(std::size_t length) {
+    std::optional<basic_packet<BlockSize>> extract(std::size_t length) {
       manager_->check_owner();
       if (length > size_)
         return std::nullopt;
       if (length == 0)
-        return packet{};
+        return basic_packet<BlockSize>{};
 
       auto *last = head_.get();
       auto remaining = length;
@@ -125,22 +128,23 @@ namespace maotl::network::detail {
         head_offset_ = end;
       }
       size_ -= length;
-      return packet(manager_, std::move(first),
-                    static_cast<std::uint16_t>(start), length);
+      return basic_packet<BlockSize>(manager_, std::move(first),
+                                     static_cast<offset_type>(start), length);
     }
 
   public:
-    stream_buffer() : stream_buffer(block_manager::local()) {}
-    explicit stream_buffer(std::shared_ptr<block_manager> manager)
+    basic_stream_buffer() : basic_stream_buffer(manager_type::local()) {}
+    explicit basic_stream_buffer(std::shared_ptr<manager_type> manager)
         : manager_(std::move(manager)) {
       if (!manager_)
-        throw std::invalid_argument("stream_buffer needs a block manager");
+        throw std::invalid_argument(
+            "basic_stream_buffer needs a block manager");
       manager_->check_owner();
     }
 
-    stream_buffer(const stream_buffer &) = delete;
-    stream_buffer &operator=(const stream_buffer &) = delete;
-    ~stream_buffer() { release_blocks(); }
+    basic_stream_buffer(const basic_stream_buffer &) = delete;
+    basic_stream_buffer &operator=(const basic_stream_buffer &) = delete;
+    ~basic_stream_buffer() { release_blocks(); }
 
     std::size_t size_bytes() const noexcept { return size_; }
     bool empty() const noexcept { return size_ == 0; }

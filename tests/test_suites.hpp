@@ -6,6 +6,7 @@ namespace maotl_tests {
   void list();
   void list_ranges();
   void cmd_channel();
+  void rpc();
   void dynamic_reflection();
   void atomic_bits();
   void network();

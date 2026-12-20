@@ -16,6 +16,7 @@ MaoTL 是一个面向 C++26 的模板库，公开接口位于 `maotl` 命名空�
 | [动态反射](docs/dynamic-reflection.md) | 运行时成员查询、调用和方法替换 |
 | [类包装](docs/class-wrapper.md) | 成员代理、调用钩子和方法锁 |
 | [命令通道](docs/cmd-channel.md) | 同进程单发送端、单接收端的批量命令 |
+| [RPC 通道](docs/rpc.md) | 静态反射、二进制请求及异步返回值 |
 | [基础工具](docs/core.md) | 对象池、元素搬运和类型工具 |
 
 完整的使用指南与实现说明见[文档首页](docs/README.md)。性能测量与复现方式见[基准文档](docs/performance.md)。

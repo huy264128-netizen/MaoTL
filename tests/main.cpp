@@ -8,6 +8,7 @@ int main() {
   maotl_tests::list();
   maotl_tests::list_ranges();
   maotl_tests::cmd_channel();
+  maotl_tests::rpc();
   maotl_tests::dynamic_reflection();
   maotl_tests::atomic_bits();
   maotl_tests::network();

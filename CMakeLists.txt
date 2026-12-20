@@ -43,6 +43,7 @@ if(PROJECT_IS_TOP_LEVEL)
         tests/list.cpp
         tests/list_ranges.cpp
         tests/cmd_channel.cpp
+        tests/rpc.cpp
         tests/dynamic_reflection.cpp
         tests/network.cpp
         tests/atomic_bitset.cpp

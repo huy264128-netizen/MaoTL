@@ -83,6 +83,47 @@ void maotl_tests::cmd_channel() {
     assert(!published.expired() && !staged.expired());
   }
   assert(published.expired() && staged.expired());
-  std::cout
-      << "[PASS] cmd_channel batching, FIFO, exceptions and ownership\n";
+
+  constexpr auto append_id =
+      maotl::detail::cmdid<^^cmd_channel_commands, Append>;
+  channel.set_handler<Append>(append_id,
+                              [](Append &command, std::vector<int> &values) {
+                                values.push_back(-command.value);
+                              });
+  channel.addto_buffer(Append{8});
+  channel.send_buffer();
+  channel.recieve_all(out);
+  assert(out.back() == -8);
+
+  struct Dynamic {
+    int value;
+    void execcmd(std::vector<int> &values) { values.push_back(value); }
+  };
+  constexpr std::size_t dynamic_id = 20;
+  channel.register_command<Dynamic>(dynamic_id);
+  channel.addto_buffer(dynamic_id, Dynamic{9});
+  channel.send_buffer();
+  channel.recieve_all(out);
+  assert(out.back() == 9);
+
+  // Changing a queued ID's command type must never cast to the wrong type.
+  channel.addto_buffer(dynamic_id, Dynamic{10});
+  channel.send_buffer();
+  channel.register_command<Append>(dynamic_id);
+  try {
+    channel.recieve_all(out);
+    assert(false);
+  } catch (const std::invalid_argument &) {
+  }
+  assert(out.back() == 9);
+  assert(channel.unregister_command(dynamic_id));
+  assert(!channel.unregister_command(dynamic_id));
+  channel.addto_buffer(dynamic_id, Append{11});
+  channel.send_buffer();
+  try {
+    channel.recieve_all(out);
+    assert(false);
+  } catch (const std::out_of_range &) {
+  }
+  std::cout << "[PASS] cmd_channel batching, FIFO, exceptions and ownership\n";
 }

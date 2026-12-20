@@ -4,12 +4,14 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <meta>
 #include <mutex>
 #include <stdexcept>
 #include <type_traits>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -24,10 +26,15 @@ namespace maotl {
     struct cmd_struct {
       std::size_t id;
       cmd_payload content;
+      const std::type_info *type = nullptr;
     };
 
   private:
-    static constexpr auto execcmds = detail::get_execcmd_array<ns, Args...>();
+    struct entry {
+      const std::type_info *type = nullptr;
+      std::function<void(void *, Args &...)> execute;
+    };
+    std::vector<entry> execcmds;
 
     std::vector<cmd_struct> *circle_queue = nullptr;
     std::vector<cmd_struct> receiver_buffer;
@@ -68,7 +75,49 @@ namespace maotl {
     // Staging buffer owned and accessed by the sender.
     std::vector<cmd_struct> sender_buffer;
 
-    cmd_channel() = default;
+    cmd_channel() {
+      static constexpr auto types = detail::command_types<ns>();
+      constexpr auto count = types.size();
+      execcmds.reserve(count);
+      std::size_t id = 0;
+      template for (constexpr auto type : types) {
+        using Command = [:type:];
+        register_command<Command>(id++);
+      }
+    }
+
+    // Registration belongs to the receiver, between recieve_all calls.
+    template <typename Command> void register_command(std::size_t id) {
+      set_handler<Command>(id, [](Command &command, Args &...args) {
+        command.execcmd(args...);
+      });
+    }
+
+    template <typename Command, typename Handler>
+    void set_handler(std::size_t id, Handler handler) {
+      if (id >= execcmds.max_size())
+        throw std::length_error("command ID exceeds table capacity");
+      entry value{
+          &typeid(Command),
+          [handler = std::move(handler)](void *command, Args &...args) mutable {
+            std::invoke(handler, *static_cast<Command *>(command), args...);
+          }};
+      if (id >= execcmds.size())
+        execcmds.resize(id + 1);
+      execcmds[id] = std::move(value);
+    }
+
+    bool unregister_command(std::size_t id) {
+      if (id >= execcmds.size() || !execcmds[id].execute)
+        return false;
+      execcmds[id] = {};
+      return true;
+    }
+
+    template <typename Command> static consteval std::size_t command_id() {
+      return detail::cmdid<ns, Command>;
+    }
+
     cmd_channel(const cmd_channel &) = delete;
     cmd_channel &operator=(const cmd_channel &) = delete;
     ~cmd_channel() { delete[] circle_queue; }
@@ -78,11 +127,19 @@ namespace maotl {
                std::constructible_from<std::remove_cvref_t<T>, T>
     [[nodiscard]] static cmd_struct make_cmd_struct(T &&cmd) {
       using Command = std::remove_cvref_t<T>;
-      return {detail::cmdid<ns, Command>,
+      return make_cmd_struct(detail::cmdid<ns, Command>, std::forward<T>(cmd));
+    }
+
+    template <typename T>
+      requires std::constructible_from<std::remove_cvref_t<T>, T>
+    [[nodiscard]] static cmd_struct make_cmd_struct(std::size_t id, T &&cmd) {
+      using Command = std::remove_cvref_t<T>;
+      return {id,
               cmd_payload(new Command(std::forward<T>(cmd)),
                           [](void *ptr) noexcept {
                             delete static_cast<Command *>(ptr);
-                          })};
+                          }),
+              &typeid(Command)};
     }
 
     template <typename T>
@@ -90,6 +147,12 @@ namespace maotl {
                std::constructible_from<std::remove_cvref_t<T>, T>
     void addto_buffer(T &&cmd) {
       sender_buffer.push_back(make_cmd_struct(std::forward<T>(cmd)));
+    }
+
+    template <typename T>
+      requires std::constructible_from<std::remove_cvref_t<T>, T>
+    void addto_buffer(std::size_t id, T &&cmd) {
+      sender_buffer.push_back(make_cmd_struct(id, std::forward<T>(cmd)));
     }
 
     // Called by the sender, along with addto_buffer.
@@ -125,7 +188,12 @@ namespace maotl {
         }
         while (receiver_pos < receiver_buffer.size()) {
           auto cmd = std::move(receiver_buffer[receiver_pos++]);
-          execcmds[cmd.id](cmd.content.get(), args...);
+          if (cmd.id >= execcmds.size() || !execcmds[cmd.id].execute)
+            throw std::out_of_range("unknown command ID");
+          const auto &entry = execcmds[cmd.id];
+          if (!cmd.type || *entry.type != *cmd.type)
+            throw std::invalid_argument("command type does not match ID");
+          entry.execute(cmd.content.get(), args...);
         }
       }
     }

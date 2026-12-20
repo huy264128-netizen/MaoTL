@@ -35,7 +35,7 @@ int main() {
 }
 ```
 
-命令命名空间中的命令类应提供可接受 `Args...` 左值上下文的 `execcmd` 方法。静态反射生成命令类型表与分发表，同一通道在各编译单元中须看到相同的一组完整命令类型定义。
+命令命名空间中的命令类应提供可接受 `Args...` 左值上下文的 `execcmd` 方法。静态反射生成默认命令类型表并初始化每个通道实例的 vector 分发表，同一通道在各编译单元中须看到相同的一组完整命令类型定义。
 
 ## 接口
 
@@ -45,6 +45,10 @@ int main() {
 | `make_cmd_struct(cmd)` | 构造持有命令对象的记录，可手动加入 `sender_buffer` |
 | `sender_buffer` | 发送端持有的公开暂存区，元素为移动独占记录 |
 | `send_buffer()` | 一次发布全部暂存命令，空缓冲区直接返回 |
+| `register_command<Command>(id)` | 注册或恢复指定 ID 的默认命令 |
+| `set_handler<Command>(id, handler)` | 安装指定 ID 的自定义执行函数 |
+| `unregister_command(id)` | 禁用指定 ID，保留其他 ID 的位置 |
+| `addto_buffer(id, cmd)` / `make_cmd_struct(id, cmd)` | 使用显式 ID 构建或暂存命令 |
 | `recieve_all(args...)` | 按批次发布顺序执行所有已可用的命令，队列为空时返回 |
 
 接收函数的拼写为代码中的 `recieve_all`。命令可以包含 move-only 成员，记录使用独占指针持有命令对象。上下文在每次接收时提供，执行时以左值传给命令。
@@ -52,6 +56,23 @@ int main() {
 发送端独自访问 `sender_buffer` 并调用发送函数。接收端独自调用接收函数，执行期间禁止重入；所有访问完成后方可销毁通道。通道不可复制。
 
 命令执行抛异常时，异常传给接收端调用者，本条记录随栈展开被释放，下次接收从后续命令继续。接收为空时会返回，调用方自行决定轮询、调度和等待机制。
+
+## 动态分发
+
+默认命令由反射初始化，各通道拥有独立的 vector 分发表。接收端可在两次 recieve_all 调用之间增加、替换或禁用命令。
+
+```cpp
+auto id = Channel::command_id<commands::Add>();
+channel.set_handler<commands::Add>(id, [](commands::Add& command, int& total) {
+  total -= command.value;
+});
+channel.unregister_command(id);
+channel.register_command<commands::Add>(id);
+```
+
+可通过显式 ID 注册命名空间外的命令，再由发送端通过 addto_buffer(id, cmd) 提交。自定义 handler 必须可复制，接受 Command& 和 Args&...。分发表扩容和禁用不会改变其他命令的 ID。
+
+命令记录保存类型信息，接收时检测 ID 是否存在和类型是否匹配。未注册或禁用的命令抛出 std::out_of_range，类型不符抛出 std::invalid_argument；后续命令仍可通过下一次 recieve_all 处理。注册变更只能由接收端在 recieve_all 调用之间进行。
 
 ## 实现
 

@@ -9,6 +9,7 @@
 #include <future>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 
 namespace maotl {
@@ -54,11 +55,12 @@ namespace maotl {
       return std::move(value);
     }
 
-    template <typename Command, typename... Args>
-    rpc_response execute_rpc(const rpc_request &request, Args &...args) {
+    template <typename Command, typename Handler, typename... Args>
+    rpc_response execute_rpc(const rpc_request &request, Handler &handler,
+                             Args &...args) {
       using Result = typename Command::result_type;
       static_assert(
-          std::same_as<decltype(std::declval<Command &>().execcmd(args...)),
+          std::same_as<std::invoke_result_t<Handler &, Command &, Args &...>,
                        Result>);
       static_assert(!std::is_reference_v<Result>);
 
@@ -72,10 +74,11 @@ namespace maotl {
       }
       try {
         if constexpr (std::is_void_v<Result>) {
-          command->execcmd(args...);
+          std::invoke(handler, *command, args...);
           return {request.request_id, 0, {}};
         } else {
-          return {request.request_id, 0, packer(command->execcmd(args...))};
+          return {request.request_id, 0,
+                  packer(std::invoke(handler, *command, args...))};
         }
       } catch (...) {
         return {request.request_id,
@@ -84,46 +87,81 @@ namespace maotl {
       }
     }
 
-    template <std::meta::info ns, typename... Args>
-    consteval auto rpc_dispatch_table() {
-      static constexpr auto types = command_types<ns>();
-      using Entry = rpc_response (*)(const rpc_request &, Args &...);
-      std::array<Entry, types.size()> table{};
-      std::size_t index = 0;
-      template for (constexpr auto type : types) {
-        using Command = [:type:];
-        table[index++] = &execute_rpc<Command, Args...>;
-      }
-      return table;
-    }
   } // namespace detail
 
   // Transport-independent RPC endpoint. Access an instance from one thread.
   // Both peers must agree on the command namespace and serde representation.
   template <std::meta::info ns, typename... Args> class rpc_channel {
     using Completion =
-        std::move_only_function<void(const rpc_response *, std::exception_ptr)>;
+        std::function<void(const rpc_response *, std::exception_ptr)>;
+    using Entry = std::function<rpc_response(const rpc_request &, Args &...)>;
+    std::vector<Entry> dispatch_table_;
     std::map<std::uint64_t, Completion> pending_;
     std::uint64_t last_id_ = 0;
-    static constexpr auto dispatch_table_ =
-        detail::rpc_dispatch_table<ns, Args...>();
 
   public:
-    rpc_channel() = default;
+    rpc_channel() {
+      static constexpr auto types = detail::command_types<ns>();
+      constexpr auto count = types.size();
+      dispatch_table_.reserve(count);
+      std::uint64_t id = 0;
+      template for (constexpr auto type : types) {
+        using Command = [:type:];
+        register_command<Command>(id++);
+      }
+    }
+
+    // Register or replace a command at an agreed ID; sparse slots are disabled.
+    template <typename Command> void register_command(std::uint64_t id) {
+      set_handler<Command>(
+          id, [](Command &command, Args &...args) -> decltype(auto) {
+            return command.execcmd(args...);
+          });
+    }
+
+    template <typename Command, typename Handler>
+    void set_handler(std::uint64_t id, Handler handler) {
+      if (id >= dispatch_table_.max_size())
+        throw std::length_error("RPC command ID exceeds table capacity");
+      Entry entry = [handler = std::move(handler)](const rpc_request &request,
+                                                   Args &...args) mutable {
+        return detail::execute_rpc<Command>(request, handler, args...);
+      };
+      if (id >= dispatch_table_.size())
+        dispatch_table_.resize(static_cast<std::size_t>(id) + 1);
+      dispatch_table_[id] = std::move(entry);
+    }
+
+    bool unregister_command(std::uint64_t id) {
+      if (id >= dispatch_table_.size() || !dispatch_table_[id])
+        return false;
+      dispatch_table_[id] = {};
+      return true;
+    }
+
+    template <typename Command> static consteval std::uint64_t command_id() {
+      return detail::cmdid<ns, Command>;
+    }
+
     rpc_channel(const rpc_channel &) = delete;
     rpc_channel &operator=(const rpc_channel &) = delete;
 
     template <typename Command>
     [[nodiscard]] rpc_call<typename Command::result_type>
     call(const Command &command) {
+      return call(detail::cmdid<ns, Command>, command);
+    }
+
+    template <typename Command>
+    [[nodiscard]] rpc_call<typename Command::result_type>
+    call(std::uint64_t command_id, const Command &command) {
       using Result = typename Command::result_type;
       if (last_id_ == std::numeric_limits<std::uint64_t>::max())
         throw std::overflow_error("RPC request ID exhausted");
       const auto id = ++last_id_;
-      auto bytes =
-          packer(rpc_request{id, detail::cmdid<ns, Command>, packer(command)});
-      std::promise<Result> promise;
-      auto future = promise.get_future();
+      auto bytes = packer(rpc_request{id, command_id, packer(command)});
+      auto promise = std::make_shared<std::promise<Result>>();
+      auto future = promise->get_future();
       pending_.emplace(id, [promise = std::move(promise)](
                                const rpc_response *response,
                                std::exception_ptr error) mutable {
@@ -135,21 +173,22 @@ namespace maotl {
           if constexpr (std::is_void_v<Result>) {
             if (!response->content.empty())
               throw std::invalid_argument("unexpected RPC result");
-            promise.set_value();
+            promise->set_value();
           } else {
-            promise.set_value(detail::unpack_rpc<Result>(response->content));
+            promise->set_value(detail::unpack_rpc<Result>(response->content));
           }
         } catch (...) {
-          promise.set_exception(std::current_exception());
+          promise->set_exception(std::current_exception());
         }
       });
       return {id, std::move(bytes), std::move(future)};
     }
 
-    [[nodiscard]] static std::vector<std::byte>
+    [[nodiscard]] std::vector<std::byte>
     dispatch(std::span<const std::byte> bytes, Args... args) {
       const auto request = detail::unpack_rpc<rpc_request>(bytes);
-      if (request.command_id >= dispatch_table_.size())
+      if (request.command_id >= dispatch_table_.size() ||
+          !dispatch_table_[request.command_id])
         return packer(rpc_response{
             request.request_id,
             static_cast<std::uint64_t>(rpc_error_code::unknown_command),

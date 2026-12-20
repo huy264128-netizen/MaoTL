@@ -1,6 +1,6 @@
 # RPC 通道
 
-`maotl::rpc_channel<ns, Args...>` 使用命令命名空间的静态反射生成分发表，并通过 serde 将命令、返回值转换为字节序列。调用方负责传输及分帧。
+`maotl::rpc_channel<ns, Args...>` 使用命令命名空间的静态反射初始化每个通道实例的 vector 分发表，并通过 serde 将命令、返回值转换为字节序列。调用方负责传输及分帧。
 
 ```cpp
 #include <MaoTL/rpc/rpc_channel.hpp>
@@ -20,7 +20,8 @@ int main() {
   auto call = client.call(commands::Add{2});
 
   int total = 0;
-  auto reply = Channel::dispatch(call.bytes, total);
+  Channel server;
+  auto reply = server.dispatch(call.bytes, total);
   client.receive(reply);
   return call.result.get() == 2 ? 0 : 1;
 }
@@ -29,10 +30,30 @@ int main() {
 命令需要声明 `result_type`，且 `execcmd` 的返回类型与它一致。支持 void 返回值，成功响应的载荷为空。
 
 - `call()` 返回请求 ID、已编码请求以及 future。调用端通过实际传输发送 bytes。
-- `dispatch()` 接收一条完整请求，执行命令并返回已编码响应。
+- `dispatch()` 是实例方法，接收一条完整请求，执行命令并返回已编码响应。
 - `receive()` 接收一条完整响应并完成对应 future，允许响应乱序到达。未知或重复的响应返回 false。
 - `cancel()` 以指定异常结束本地等待。通道析构后，尚未完成的 future 报 broken promise。取消不会撤回已发送请求。
 - 每个通道实例由同一线程访问。传输断开时由调用端负责取消等待或销毁通道。
+
+## 动态分发表
+
+默认按命令命名空间的反射顺序注册命令。分发表是每个实例独立的 vector，运行时可以修改：
+
+```cpp
+auto id = Channel::command_id<commands::Add>();
+server.set_handler<commands::Add>(id, [](commands::Add& command, int& total) {
+  return total -= command.value;
+});
+server.unregister_command(id);
+server.register_command<commands::Add>(id);
+```
+
+- `register_command<Command>(id)` 将指定 ID 注册或恢复为命令的默认 execcmd。也可注册命名空间外的命令。
+- `set_handler<Command>(id, handler)` 安装可复制的可调用对象，接受 Command& 和 Args&...，返回 result_type。可捕获状态。
+- `unregister_command(id)` 禁用该 ID，保留其他 ID 对应的槽位。
+- `call(id, command)` 使用双方约定的显式 ID，适用于运行时注册的命令。`call(command)` 继续使用反射确定的默认 ID。
+
+注册时按需扩展 vector；空槽位和已禁用的槽位返回 unknown_command。注册操作与 dispatch 在同一线程进行，且须在 dispatch 调用之间执行。更换 ID 对应的命令类型前，两端需要协调协议并处理所有旧请求。
 
 ## 消息格式
 

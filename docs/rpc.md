@@ -55,6 +55,15 @@ server.register_command<commands::Add>(id);
 
 注册时按需扩展 vector；空槽位和已禁用的槽位返回 unknown_command。注册操作与 dispatch 在同一线程进行，且须在 dispatch 调用之间执行。更换 ID 对应的命令类型前，两端需要协调协议并处理所有旧请求。
 
+## 函数式调用
+
+```cpp
+auto add = client.bind<commands::Add>();
+auto request = add(2);  // 构造 Add{2} 并返回 rpc_call<int>
+```
+
+动态注册命令可以使用 `client.bind<Command>(id)`。bind 返回的 callable 将参数完美转发给 Command 的列表初始化，调用时沿用 call 的序列化、请求 ID 和 future 处理。调用方仍然负责发送 request.bytes 和接收响应。通道必须比 callable 存活更久。
+
 ## 消息格式
 
 请求字段顺序为 request_id、command_id、content；响应为 request_id、error_code、content。两个固定字段均为 uint64_t，content 是 vector<byte>，serde 使用 uint64_t 长度前缀。因此两种消息均具有 24 字节固定头部，随后是序列化载荷。

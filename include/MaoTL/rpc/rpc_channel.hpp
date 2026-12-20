@@ -143,6 +143,14 @@ namespace maotl {
       return detail::cmdid<ns, Command>;
     }
 
+    // Bind an ID to a typed callable; the channel must outlive the callable.
+    template <typename Command>
+    [[nodiscard]] auto bind(std::uint64_t id = command_id<Command>()) & {
+      return [this, id](auto &&...params) {
+        return call(id, Command{std::forward<decltype(params)>(params)...});
+      };
+    }
+
     rpc_channel(const rpc_channel &) = delete;
     rpc_channel &operator=(const rpc_channel &) = delete;
 

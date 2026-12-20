@@ -118,6 +118,14 @@ namespace maotl {
       return detail::cmdid<ns, Command>;
     }
 
+    // Bind an ID to a typed callable that stages a command on the sender.
+    template <typename Command>
+    [[nodiscard]] auto bind(std::size_t id = command_id<Command>()) & {
+      return [this, id](auto &&...params) {
+        addto_buffer(id, Command{std::forward<decltype(params)>(params)...});
+      };
+    }
+
     cmd_channel(const cmd_channel &) = delete;
     cmd_channel &operator=(const cmd_channel &) = delete;
     ~cmd_channel() { delete[] circle_queue; }

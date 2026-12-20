@@ -34,8 +34,9 @@ void maotl_tests::rpc() {
   Channel client;
   Channel server;
   int total = 0;
-  auto first = client.call(Add{7});
-  auto second = client.call(Add{3});
+  auto add = client.bind<Add>();
+  auto first = add(7);
+  auto second = add(3);
   auto first_reply = server.dispatch(first.bytes, total);
   auto second_reply = server.dispatch(second.bytes, total);
   assert(client.receive(second_reply));
@@ -43,7 +44,8 @@ void maotl_tests::rpc() {
   assert(second.result.get() == 10 && first.result.get() == 7);
   assert(!client.receive(first_reply));
 
-  auto clear = client.call(Clear{});
+  auto clear_command = client.bind<Clear>();
+  auto clear = clear_command();
   assert(client.receive(server.dispatch(clear.bytes, total)));
   clear.result.get();
   assert(total == 0);
@@ -112,12 +114,13 @@ void maotl_tests::rpc() {
 
   constexpr std::uint64_t dynamic_id = 20;
   server.register_command<Multiply>(dynamic_id);
-  auto dynamic = client.call(dynamic_id, Multiply{4});
+  auto multiply = client.bind<Multiply>(dynamic_id);
+  auto dynamic = multiply(4);
   assert(client.receive(server.dispatch(dynamic.bytes, total)));
   assert(dynamic.result.get() == 40);
   assert(server.unregister_command(dynamic_id));
   assert(!server.unregister_command(dynamic_id));
-  auto disabled = client.call(dynamic_id, Multiply{2});
+  auto disabled = multiply(2);
   assert(client.receive(server.dispatch(disabled.bytes, total)));
   try {
     disabled.result.get();

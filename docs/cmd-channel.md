@@ -74,6 +74,17 @@ channel.register_command<commands::Add>(id);
 
 命令记录保存类型信息，接收时检测 ID 是否存在和类型是否匹配。未注册或禁用的命令抛出 std::out_of_range，类型不符抛出 std::invalid_argument；后续命令仍可通过下一次 recieve_all 处理。注册变更只能由接收端在 recieve_all 调用之间进行。
 
+## 函数式提交
+
+```cpp
+auto add = channel.bind<commands::Add>();
+add(2);
+add(3);
+channel.send_buffer();
+```
+
+`bind<Command>()` 使用默认 ID，`bind<Command>(id)` 使用运行时注册的显式 ID。返回的 callable 将参数转发给 Command 的列表初始化，并将命令加入发送暂存区。发送端仍调用 send_buffer 发布批次。通道必须比 callable 存活更久。
+
 ## 实现
 
 编译期反射将命令类型映射为编号和相应的类型擦除执行入口。发送端向暂存区追加记录，发布时在锁内与循环队列中的批次缓冲区交换；接收端在锁内取出一批，命令执行发生在锁外。已清空的批次缓冲区容量交回队列复用，队列容量需要时按倍数扩张。

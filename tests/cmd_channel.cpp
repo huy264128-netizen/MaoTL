@@ -63,7 +63,8 @@ void maotl_tests::cmd_channel() {
   assert(out.empty());
 
   // The first send fills the wrapped queue, and the second expands it.
-  channel.addto_buffer(MoveOnly{std::make_unique<int>(4), {}});
+  auto move_only = channel.bind<MoveOnly>();
+  move_only(std::make_unique<int>(4), std::shared_ptr<int>{});
   channel.send_buffer();
   channel.addto_buffer(Append{5});
   channel.send_buffer();
@@ -90,7 +91,8 @@ void maotl_tests::cmd_channel() {
                               [](Append &command, std::vector<int> &values) {
                                 values.push_back(-command.value);
                               });
-  channel.addto_buffer(Append{8});
+  auto append = channel.bind<Append>();
+  append(8);
   channel.send_buffer();
   channel.recieve_all(out);
   assert(out.back() == -8);
@@ -101,13 +103,14 @@ void maotl_tests::cmd_channel() {
   };
   constexpr std::size_t dynamic_id = 20;
   channel.register_command<Dynamic>(dynamic_id);
-  channel.addto_buffer(dynamic_id, Dynamic{9});
+  auto dynamic = channel.bind<Dynamic>(dynamic_id);
+  dynamic(9);
   channel.send_buffer();
   channel.recieve_all(out);
   assert(out.back() == 9);
 
   // Changing a queued ID's command type must never cast to the wrong type.
-  channel.addto_buffer(dynamic_id, Dynamic{10});
+  dynamic(10);
   channel.send_buffer();
   channel.register_command<Append>(dynamic_id);
   try {
